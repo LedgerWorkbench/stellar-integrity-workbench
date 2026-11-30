@@ -117,19 +117,19 @@ func (s *Store) LoadAndVerifyInput(input domain.Input) (*VerifiedInput, error) {
 // LoadAndVerify loads the corpus object at objectPath relative to the storage root.
 //
 // Enforcement and verification steps:
-// 1. Validates the relative object path using corpus.ValidateObjectPath (rejecting traversal,
-//    absolute paths, dot segments, Windows drives, and control characters).
-// 2. Confines the open operation to the storage root using os.Root, preventing symlink escapes.
-// 3. Opens the file safely using non-blocking I/O to guarantee that special files like FIFOs
-//    cannot hang the worker process.
-// 4. Verifies that the file is a regular file (rejecting directories, FIFOs, sockets, and devices).
-// 5. Pre-read check: Rejects files whose stat reported size exceeds the configured maxBytes limit.
-// 6. Bounded streaming read: Reads file content using an io.LimitReader bounded to maxBytes+1,
-//    detecting any file that grows beyond the limit after the initial stat.
-// 7. Calculates SHA-256 over the exact, unnormalized, unparsed original bytes.
-// 8. Verifies that actual byte length matches expectedLength.
-// 9. Verifies that computed SHA-256 matches expectedSHA256.
-// 10. Returns an immutable VerifiedInput encapsulating the unmutated original bytes.
+//  1. Validates the relative object path using corpus.ValidateObjectPath (rejecting traversal,
+//     absolute paths, dot segments, Windows drives, and control characters).
+//  2. Confines the open operation to the storage root using os.Root, preventing symlink escapes.
+//  3. Opens the file safely using non-blocking I/O to guarantee that special files like FIFOs
+//     cannot hang the worker process.
+//  4. Verifies that the file is a regular file (rejecting directories, FIFOs, sockets, and devices).
+//  5. Pre-read check: Rejects files whose stat reported size exceeds the configured maxBytes limit.
+//  6. Bounded streaming read: Reads file content using an io.LimitReader bounded to maxBytes+1,
+//     detecting any file that grows beyond the limit after the initial stat.
+//  7. Calculates SHA-256 over the exact, unnormalized, unparsed original bytes.
+//  8. Verifies that actual byte length matches expectedLength.
+//  9. Verifies that computed SHA-256 matches expectedSHA256.
+//  10. Returns an immutable VerifiedInput encapsulating the unmutated original bytes.
 func (s *Store) LoadAndVerify(objectPath string, expectedLength int64, expectedSHA256 string) (*VerifiedInput, error) {
 	if err := corpus.ValidateObjectPath(objectPath); err != nil {
 		return nil, fmt.Errorf("%w: %v", ErrUnsafePath, err)
