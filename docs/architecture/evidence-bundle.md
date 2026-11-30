@@ -67,4 +67,4 @@ The manifest (`manifest.json`) uses `schema_version: "1.0.0"` (`^1\.[0-9]+\.[0-9
 
 - **What verification proves:** Internal consistency, schema compliance, absence of tampering, missing files, or unlisted files in the stored local bundle, and exact SHA-256/byte-length agreement with `manifest.json`.
 - **What verification does not prove:** Cryptographic authenticity against an external signer or remote transparency log.
-- **Deferred work:** Remote object storage, digital signatures, and full `workbench-worker` orchestration (Unit 9).
+- **Deferred work:** Remote object storage and digital signatures (local `workbench-worker` orchestration and pre-persistence `internal/reportsafety` validation are implemented in Unit 9).

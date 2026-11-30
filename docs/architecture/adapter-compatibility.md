@@ -1,6 +1,6 @@
 # Adapter Compatibility Matrix
 
-**Last Updated:** Phase 6, Unit 5
+**Last Updated:** Phase 6, Unit 10
 
 > **Note:** Claims below reflect only behaviour verified by the Unit 5 implementation and its test suite. Compatibility with all Stellar protocol versions or arbitrary future XDR variants is not claimed.
 

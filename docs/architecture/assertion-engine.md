@@ -54,7 +54,7 @@ Unit 5's `go-ingest` adapter bounds `transactions.hashes` to `MaxProjectedTxHash
 ## 6. Evidence References & Deterministic Ordering
 
 - `Evaluate` processes `expectations` in manifest slice order and returns `Results` in the exact same order.
-- Supplied `EvaluationInput.EvidenceRefs` are validated (non-empty) and cloned into each `AssertionResult.EvidenceRefs`. If none are supplied, the field is omitted. Unit 7 will connect these logical references to the persisted evidence bundle.
+- Supplied `EvaluationInput.EvidenceRefs` are validated (non-empty) and cloned into each `AssertionResult.EvidenceRefs`. If none are supplied, the field is omitted. Units 7 and 9 connect these logical references to the persisted evidence bundle.
 
 ## 7. Outcome Derivation & Separation from Execution State
 
@@ -70,5 +70,4 @@ Execution state (`completed`, `failed`, `cancelled` in `domain.RunState`) remain
 
 ## 8. Current Limitations & Deferred Work
 
-- `go-ingest` is configured via `assertion.GoIngestSupportedKinds()` to support all five v1 assertion kinds; persistent per-adapter capability registries and full `workbench-worker` wiring are deferred to later units.
-- Evidence bundle persistence and report generation are deferred to Unit 7+.
+- `go-ingest` is configured via `assertion.GoIngestSupportedKinds()` to support all five v1 assertion kinds; persistent per-adapter capability registries remain deferred until additional language adapters are implemented.

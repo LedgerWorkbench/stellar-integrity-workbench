@@ -1,6 +1,6 @@
 # Core Engine Architecture (Phase 6)
 
-**Status:** Units 1–9 implemented; Unit 10 pending
+**Status:** Phase 6 Core Engine (Units 1–10) implemented; future adapters and hosted services deferred
 
 ## 1. Implemented Components
 
@@ -104,6 +104,7 @@
 - **Error handling & logging:** `ErrUnsafeReportContent` maps to `exitInputError` (`2`) with code `unsafe_manifest_content` or `unsafe_report_content` (and no secret disclosure). CLI logs emit only sanitized error codes, exit codes, and fixed safe messages (never raw untrusted error causes), while `workerError.Cause` preserves internal error chains. Failed-run evidence persistence errors are preserved and surfaced rather than discarded.
 - **Exit codes:** `0` (`pass`), `1` (usage), `2` (input/manifest/unsafe-content), `3` (adapter), `4` (`regression`), `5` (internal/evidence/report), `6` (`inconclusive`), `7` (`cancelled`), `8` (`not_applicable`).
 
-## 10. Remaining Work (Unit 10)
+## 10. Unit 10 & Deferred Work
 
-- **Unit 10:** CI workflows and final Phase 6 documentation completion.
+- **Completed in Unit 10:** GitHub Actions core verification workflow (`.github/workflows/core-ci.yml`), root documentation (`README.md`, `ARCHITECTURE.md`, `SECURITY.md`, `CONTRIBUTING.md`, `CHANGELOG.md`), `docs/architecture/replay-lifecycle.md`, and `corpus/README.md`.
+- **Deferred (Out of Phase 6 Scope):** JavaScript (`@stellar/stellar-sdk`) and Rust (`stellar-xdr`) adapters, web UI/API, remote object storage, and cryptographic signatures.
