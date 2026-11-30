@@ -2,7 +2,7 @@
 
 This document records the provenance, retrieval, reproducible extraction, Horizon cross-check, and repeated-run determinism verification for an authentic Stellar Public Network `LedgerCloseMeta` sample decoded by `go-ingest-adapter` (Unit 5).
 
-> **Note:** The raw binary ledger file is intentionally **not** committed to this repository. Any developer can reproduce the exact bytes and verification results using the repository helper and commands below.
+> **Recorded Local Validation Evidence:** The raw binary ledger file is intentionally **not** committed to this repository, and ordinary GitHub Actions CI does not download Mainnet/Testnet samples. The hashes, Horizon cross-check, and repeated-run comparison below are recorded local validation evidence; any developer can reproduce the exact bytes and verification results using the repository helper and commands below.
 
 ## 1. Source
 

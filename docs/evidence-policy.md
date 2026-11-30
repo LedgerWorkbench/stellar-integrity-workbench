@@ -84,6 +84,8 @@ Every corpus case manifest must declare exactly one `classification` from the fo
    Unknown ledger sequences, protocol versions, or software versions must be recorded as `null`, never guessed or populated with synthetic defaults.
 6. **Execution Status vs Conformance Outcome:**
    An operational failure (such as an adapter crash, timeout, or missing file) is an execution error (`failed`), not a conformance regression (`regression`). Conversely, a run that successfully completes and discovers an SDK mismatch completes with status `completed` and outcome `regression`.
+7. **Original Source Material vs Derived Serialization:**
+   When an archive distributes compressed or batched ledger data (such as a Zstandard-compressed `LedgerCloseMetaBatch` from the AWS Public Blockchain Registry), extracting a single `LedgerCloseMeta` and serializing it with `xdr.Marshal` produces a **derived standalone serialization**, not a raw byte-for-byte slice of the compressed source object. Both the original source object (URL, compression, SHA-256) and the derived standalone input (`input.sha256`, `input.byte_length`) must be documented accurately without conflating the two.
 
 ---
 
