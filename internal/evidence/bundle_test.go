@@ -11,7 +11,9 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
 	"runtime"
+	"strings"
 	"testing"
 	"time"
 
@@ -22,6 +24,7 @@ import (
 	"github.com/LedgerWorkbench/stellar-integrity-workbench/internal/assertion"
 	"github.com/LedgerWorkbench/stellar-integrity-workbench/internal/domain"
 	"github.com/LedgerWorkbench/stellar-integrity-workbench/internal/evidence"
+	"github.com/LedgerWorkbench/stellar-integrity-workbench/internal/reportsafety"
 	"github.com/LedgerWorkbench/stellar-integrity-workbench/internal/source/localfile"
 )
 
@@ -1053,4 +1056,291 @@ func TestDeterminism_TimestampsDoNotAffectSemanticArtifacts(t *testing.T) {
 		t.Errorf("assertions hashes differed across timestamps: %s vs %s",
 			h1[evidence.ArtifactRoleAssertions], h2[evidence.ArtifactRoleAssertions])
 	}
+}
+
+func buildCustomTestAdapterWithPayload(t *testing.T, diagMessage string, extraProjField string) string {
+	t.Helper()
+	srcDir := t.TempDir()
+	src := fmt.Sprintf(`package main
+
+import (
+	"encoding/json"
+	"fmt"
+	"io"
+	"os"
+)
+
+func main() {
+	reqBytes, err := io.ReadAll(os.Stdin)
+	if err != nil {
+		os.Exit(4)
+	}
+	var req struct {
+		RunID       string `+"`json:\"run_id\"`"+`
+		CaseID      string `+"`json:\"case_id\"`"+`
+		InputSHA256 string `+"`json:\"input_sha256\"`"+`
+		Target      struct {
+			AdapterID      string `+"`json:\"adapter_id\"`"+`
+			AdapterVersion string `+"`json:\"adapter_version\"`"+`
+			SDKVersion     string `+"`json:\"sdk_version\"`"+`
+		} `+"`json:\"target\"`"+`
+	}
+	if err := json.Unmarshal(reqBytes, &req); err != nil {
+		os.Exit(4)
+	}
+
+	proj := map[string]any{
+		"projection_version": "1",
+		"xdr_type":           "LedgerCloseMeta",
+		"outer_variant":      1,
+		"ledger": map[string]any{
+			"sequence":             100,
+			"protocol_version":     21,
+			"close_time_unix":      1700000100,
+			"ledger_hash":          "1100000000000000000000000000000000000000000000000000000000000000",
+			"previous_ledger_hash": "0000000000000000000000000000000000000000000000000000000000000000",
+		},
+		"transactions": map[string]any{
+			"total":            0,
+			"successful":       0,
+			"failed":           0,
+			"hashes":           []string{},
+			"hashes_truncated": false,
+		},
+	}
+	if %q != "" {
+		proj["nested"] = map[string]any{"apiKey": %q}
+	}
+
+	diags := []any{}
+	if %q != "" {
+		diags = append(diags, map[string]any{
+			"stage":   "decode",
+			"code":    "diag_note",
+			"message": %q,
+		})
+	}
+
+	res := map[string]any{
+		"schema_version":  "1",
+		"run_id":          req.RunID,
+		"case_id":         req.CaseID,
+		"adapter_id":      req.Target.AdapterID,
+		"adapter_version": req.Target.AdapterVersion,
+		"sdk_version":     req.Target.SDKVersion,
+		"execution": map[string]any{
+			"status":      "failed",
+			"exit_code":   3,
+			"duration_ms": 1,
+		},
+		"input": map[string]any{
+			"sha256": req.InputSHA256,
+		},
+		"decode": map[string]any{
+			"status":        "invalid_input",
+			"detected_type": nil,
+		},
+		"semantic_projection": proj,
+		"diagnostics":         diags,
+		"capabilities_used":   []string{"decode_ledger_meta"},
+	}
+	b, _ := json.Marshal(res)
+	fmt.Printf("%%s\n", b)
+	os.Exit(3)
+}
+`, extraProjField, extraProjField, diagMessage, diagMessage)
+
+	mainPath := filepath.Join(srcDir, "main.go")
+	if err := os.WriteFile(mainPath, []byte(src), 0o600); err != nil {
+		t.Fatalf("write test adapter source: %v", err)
+	}
+	binName := "test-payload-adapter"
+	if runtime.GOOS == "windows" {
+		binName += ".exe"
+	}
+	binPath := filepath.Join(srcDir, binName)
+	cmd := exec.Command("go", "build", "-o", binPath, mainPath)
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("build custom payload adapter: %v\n%s", err, string(out))
+	}
+	return binPath
+}
+
+func runCustomAdapterAllowNonZero(t *testing.T, binPath, runID, caseID string, vi *localfile.VerifiedInput) *adapter.RunOutput {
+	t.Helper()
+	reg, err := adapter.NewProductionRegistry(adapter.ProductionRegistryConfig{
+		GoIngestBinaryPath: binPath,
+		GoIngestVersion:    adapter.DefaultGoAdapterVersion,
+		GoSDKVersion:       adapter.PinnedGoSDKVersion,
+	})
+	if err != nil {
+		t.Fatalf("NewProductionRegistry: %v", err)
+	}
+	runner, err := adapter.NewProcessRunner(adapter.ProcessRunnerConfig{Registry: reg})
+	if err != nil {
+		t.Fatalf("NewProcessRunner: %v", err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	out, err := runner.Run(ctx, adapter.RunParams{
+		RunID:       runID,
+		CaseID:      caseID,
+		Operation:   adapter.OperationDecodeLedgerMeta,
+		InputFormat: adapter.InputFormatLedgerCloseMeta,
+		Target:      adapter.RequestTarget{AdapterID: adapter.AdapterIDGoIngest, AdapterVersion: adapter.DefaultGoAdapterVersion, SDKVersion: adapter.PinnedGoSDKVersion},
+		Limits:      adapter.RequestLimits{TimeoutMs: 10000, MaxInputBytes: 1024 * 1024, MaxOutputBytes: 1024 * 1024},
+	}, vi)
+	if err != nil {
+		t.Fatalf("runner.Run: %v", err)
+	}
+	return out
+}
+
+func TestWriteBundle_RejectsSensitiveContentBeforePersistence(t *testing.T) {
+	start := time.Date(2026, 11, 27, 9, 0, 0, 0, time.UTC)
+	end := start.Add(time.Second)
+
+	t.Run("sensitive_local_path_in_case_source_notes", func(t *testing.T) {
+		evRoot := t.TempDir()
+		in := makeCompletedBuildInput(t, "run_unsafe_notes", 100, start, end)
+		secret := "/home/user/private/key.txt"
+		in.Case.Source.Notes = "loaded from " + secret
+		origNotes := in.Case.Source.Notes
+
+		_, err := evidence.WriteBundle(evRoot, in)
+		if !errors.Is(err, evidence.ErrUnsafeReportContent) || !errors.Is(err, reportsafety.ErrUnsafeReportContent) {
+			t.Fatalf("got err=%v, want ErrUnsafeReportContent", err)
+		}
+		if strings.Contains(err.Error(), secret) {
+			t.Errorf("error leaked secret %q: %v", secret, err)
+		}
+		if in.Case.Source.Notes != origNotes {
+			t.Error("input Case.Source.Notes was mutated")
+		}
+		entries, _ := os.ReadDir(evRoot)
+		if len(entries) != 0 {
+			t.Errorf("expected empty evidence root after rejection, found %v", entries)
+		}
+	})
+
+	t.Run("opaque_credential_in_credential_like_assertion_property", func(t *testing.T) {
+		evRoot := t.TempDir()
+		vi, hashHex, byteLen := makeSyntheticVerifiedInput(t, []byte("unsafe-assertion"))
+		c := makeSyntheticCase(hashHex, byteLen, 100, nil)
+		secret := "opaque-access-token-98765"
+		in := evidence.BuildInput{
+			Case: c,
+			Run: &domain.Run{
+				RunID:       "run_unsafe_assertion_prop",
+				CaseID:      c.CaseID,
+				AdapterID:   adapter.AdapterIDGoIngest,
+				State:       domain.RunStateFailed,
+				StartedAt:   start,
+				CompletedAt: &end,
+			},
+			VerifiedInput: vi,
+			AdapterTarget: adapter.RequestTarget{
+				AdapterID:      adapter.AdapterIDGoIngest,
+				AdapterVersion: adapter.DefaultGoAdapterVersion,
+				SDKVersion:     adapter.PinnedGoSDKVersion,
+			},
+			Assertions: []domain.AssertionResult{
+				{
+					AssertionID: "assertion_cred_prop",
+					Kind:        domain.AssertionKindDecodedTypeEquals,
+					Expected:    "LedgerCloseMeta",
+					Observed:    map[string]string{"accessToken": secret},
+					Status:      domain.AssertionStatusInconclusive,
+					Explanation: "partial",
+				},
+			},
+			Worker: evidence.WorkerMetadata{Version: "0.1.0-test"},
+		}
+		origObs := reflect.ValueOf(in.Assertions[0].Observed).Interface()
+
+		_, err := evidence.WriteBundle(evRoot, in)
+		if !errors.Is(err, evidence.ErrUnsafeReportContent) {
+			t.Fatalf("got err=%v, want ErrUnsafeReportContent", err)
+		}
+		if strings.Contains(err.Error(), secret) {
+			t.Errorf("error leaked secret %q: %v", secret, err)
+		}
+		if !reflect.DeepEqual(in.Assertions[0].Observed, origObs) {
+			t.Error("input assertion Observed was mutated")
+		}
+		entries, _ := os.ReadDir(evRoot)
+		if len(entries) != 0 {
+			t.Errorf("expected empty evidence root after rejection, found %v", entries)
+		}
+	})
+
+	t.Run("sensitive_text_in_adapter_diagnostics", func(t *testing.T) {
+		evRoot := t.TempDir()
+		secret := "Bearer secret_diag_token_12345"
+		bin := buildCustomTestAdapterWithPayload(t, "auth failed: "+secret, "")
+		vi, hashHex, byteLen := makeSyntheticVerifiedInput(t, []byte("unsafe-diag"))
+		c := makeSyntheticCase(hashHex, byteLen, 100, nil)
+		out := runCustomAdapterAllowNonZero(t, bin, "run_unsafe_diag", c.CaseID, vi)
+
+		_, err := evidence.WriteBundle(evRoot, evidence.BuildInput{
+			Case:          c,
+			Run:           &domain.Run{RunID: "run_unsafe_diag", CaseID: c.CaseID, AdapterID: adapter.AdapterIDGoIngest, State: domain.RunStateFailed, StartedAt: start, CompletedAt: &end},
+			VerifiedInput: vi,
+			AdapterTarget: adapter.RequestTarget{AdapterID: adapter.AdapterIDGoIngest, AdapterVersion: adapter.DefaultGoAdapterVersion, SDKVersion: adapter.PinnedGoSDKVersion},
+			AdapterOutput: out,
+			Worker:        evidence.WorkerMetadata{Version: "0.1.0-test"},
+		})
+		if !errors.Is(err, evidence.ErrUnsafeReportContent) {
+			t.Fatalf("got err=%v, want ErrUnsafeReportContent", err)
+		}
+		if strings.Contains(err.Error(), secret) {
+			t.Errorf("error leaked secret %q: %v", secret, err)
+		}
+		entries, _ := os.ReadDir(evRoot)
+		if len(entries) != 0 {
+			t.Errorf("expected empty evidence root after rejection, found %v", entries)
+		}
+	})
+
+	t.Run("sensitive_content_in_nested_adapter_json_artifact", func(t *testing.T) {
+		evRoot := t.TempDir()
+		secret := "nested-api-key-secret-value"
+		bin := buildCustomTestAdapterWithPayload(t, "", secret)
+		vi, hashHex, byteLen := makeSyntheticVerifiedInput(t, []byte("unsafe-nested-json"))
+		c := makeSyntheticCase(hashHex, byteLen, 100, nil)
+		out := runCustomAdapterAllowNonZero(t, bin, "run_unsafe_nested_art", c.CaseID, vi)
+
+		_, err := evidence.WriteBundle(evRoot, evidence.BuildInput{
+			Case:          c,
+			Run:           &domain.Run{RunID: "run_unsafe_nested_art", CaseID: c.CaseID, AdapterID: adapter.AdapterIDGoIngest, State: domain.RunStateFailed, StartedAt: start, CompletedAt: &end},
+			VerifiedInput: vi,
+			AdapterTarget: adapter.RequestTarget{AdapterID: adapter.AdapterIDGoIngest, AdapterVersion: adapter.DefaultGoAdapterVersion, SDKVersion: adapter.PinnedGoSDKVersion},
+			AdapterOutput: out,
+			Worker:        evidence.WorkerMetadata{Version: "0.1.0-test"},
+		})
+		if !errors.Is(err, evidence.ErrUnsafeReportContent) {
+			t.Fatalf("got err=%v, want ErrUnsafeReportContent", err)
+		}
+		if strings.Contains(err.Error(), secret) {
+			t.Errorf("error leaked secret %q: %v", secret, err)
+		}
+		entries, _ := os.ReadDir(evRoot)
+		if len(entries) != 0 {
+			t.Errorf("expected empty evidence root after rejection, found %v", entries)
+		}
+	})
+
+	t.Run("safe_public_https_url_and_corpus_relative_path_accepted", func(t *testing.T) {
+		evRoot := t.TempDir()
+		in := makeCompletedBuildInput(t, "run_safe_urls", 100, start, end)
+		u := "https://aws-public-blockchain.s3.amazonaws.com/v1.1/stellar/ledgers/pubnet/sample.xdr.zst"
+		in.Case.Source.URL = &u
+		wr, err := evidence.WriteBundle(evRoot, in)
+		if err != nil {
+			t.Fatalf("expected safe HTTPS URL and corpus-relative path to succeed, got: %v", err)
+		}
+		if _, err := evidence.VerifyBundle(evRoot, wr.Manifest.RunID); err != nil {
+			t.Fatalf("VerifyBundle failed: %v", err)
+		}
+	})
 }

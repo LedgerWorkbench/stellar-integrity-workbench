@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -22,6 +23,7 @@ import (
 	"github.com/LedgerWorkbench/stellar-integrity-workbench/internal/adapter"
 	"github.com/LedgerWorkbench/stellar-integrity-workbench/internal/domain"
 	"github.com/LedgerWorkbench/stellar-integrity-workbench/internal/evidence"
+	"github.com/LedgerWorkbench/stellar-integrity-workbench/internal/reportsafety"
 )
 
 var (
@@ -493,4 +495,118 @@ func TestEndToEnd_SubprocessSyntheticPassRegressionAndDeterminism(t *testing.T) 
 			t.Errorf("VerifyBundle(regression): %v", vErr)
 		}
 	})
+}
+
+func TestEndToEnd_UnsafeManifestRejectedBeforePersistence(t *testing.T) {
+	payload := makeSyntheticLedgerXDR(t, 4242, 21)
+	mPath, root, rel, outDir, _ := makeSyntheticCorpusAndManifest(t, payload, 4242)
+
+	// Inject sensitive local path into schema-valid corpus manifest source.notes.
+	secretPath := "/home/user/private/key.txt"
+	raw, err := os.ReadFile(mPath)
+	if err != nil {
+		t.Fatalf("read manifest: %v", err)
+	}
+	var mDoc map[string]any
+	if err := json.Unmarshal(raw, &mDoc); err != nil {
+		t.Fatalf("unmarshal manifest: %v", err)
+	}
+	srcObj := mDoc["source"].(map[string]any)
+	srcObj["notes"] = "loaded from " + secretPath
+	updated, _ := json.MarshalIndent(mDoc, "", "  ")
+	if err := os.WriteFile(mPath, updated, 0o600); err != nil {
+		t.Fatalf("write unsafe manifest: %v", err)
+	}
+
+	cmd := exec.Command(testWorkerBin, "run",
+		"--manifest", mPath,
+		"--input-root", root,
+		"--input", rel,
+		"--output-dir", outDir,
+		"--json",
+	)
+	var stdout, stderr bytes.Buffer
+	cmd.Stdout = &stdout
+	cmd.Stderr = &stderr
+	runErr := cmd.Run()
+	if runErr == nil {
+		t.Fatal("expected non-zero exit for unsafe manifest")
+	}
+	ee, ok := runErr.(*exec.ExitError)
+	if !ok || ee.ExitCode() != exitInputError {
+		t.Fatalf("exit code = %v, want %d (stderr: %s)", runErr, exitInputError, stderr.String())
+	}
+
+	if strings.Contains(stdout.String(), secretPath) {
+		t.Errorf("stdout leaked sensitive path %q: %s", secretPath, stdout.String())
+	}
+	if strings.Contains(stderr.String(), secretPath) {
+		t.Errorf("stderr leaked sensitive path %q: %s", secretPath, stderr.String())
+	}
+
+	var env jsonErrorEnvelope
+	if err := json.Unmarshal(stdout.Bytes(), &env); err != nil {
+		t.Fatalf("unmarshal JSON error envelope: %v\nstdout: %s", err, stdout.String())
+	}
+	if env.Status != "error" || env.Code != "unsafe_report_content" {
+		t.Errorf("unexpected error envelope: %+v", env)
+	}
+	if strings.Contains(env.Message, secretPath) {
+		t.Errorf("error envelope message leaked secret: %q", env.Message)
+	}
+
+	entries, err := os.ReadDir(outDir)
+	if err != nil {
+		t.Fatalf("ReadDir(outDir): %v", err)
+	}
+	if len(entries) != 0 {
+		t.Errorf("expected no evidence bundle or report files in outDir, found %v", entries)
+	}
+}
+
+func TestWorker_FailedRunEvidencePersistenceErrorNotIgnored(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("skipping read-only directory permission test when running as root")
+	}
+
+	badXDR := []byte{0x00, 0x00, 0x00, 0x01, 0xde, 0xad, 0xbe, 0xef}
+	mPath, root, rel, outDir, _ := makeSyntheticCorpusAndManifest(t, badXDR, 100)
+
+	// Make outDir read-only so failure evidence persistence fails.
+	if err := os.Chmod(outDir, 0o500); err != nil {
+		t.Fatalf("chmod outDir: %v", err)
+	}
+	defer func() { _ = os.Chmod(outDir, 0o755) }()
+
+	_, code, err := executeRun(context.Background(), runConfig{
+		ManifestPath:      mPath,
+		InputRoot:         root,
+		InputObject:       rel,
+		OutputDir:         outDir,
+		TimeoutMs:         adapter.DefaultTimeoutMs,
+		MaxInputBytes:     1024 * 1024,
+		MaxOutputBytes:    1024 * 1024,
+		adapterBinaryPath: testGoIngestBin,
+	}, discardLogger())
+	if err == nil {
+		t.Fatal("expected error when failure evidence cannot be persisted")
+	}
+	if code != exitAdapterError {
+		t.Errorf("got exit code %d, want %d", code, exitAdapterError)
+	}
+
+	var we *workerError
+	if !strings.Contains(err.Error(), "could not be persisted") {
+		t.Errorf("expected error to state failure evidence could not be persisted, got: %v", err)
+	}
+	if !errors.As(err, &we) {
+		t.Fatalf("expected *workerError, got %T", err)
+	}
+	if we.Code != "adapter_decode_and_evidence_failed" {
+		t.Errorf("workerError.Code = %q, want adapter_decode_and_evidence_failed", we.Code)
+	}
+	if we.Cause == nil {
+		t.Error("expected workerError.Cause to preserve persistence error")
+	}
+	_ = reportsafety.ErrUnsafeReportContent // ensure package referenced
 }

@@ -10,6 +10,7 @@ import (
 	"github.com/LedgerWorkbench/stellar-integrity-workbench/internal/domain"
 	"github.com/LedgerWorkbench/stellar-integrity-workbench/internal/evidence"
 	"github.com/LedgerWorkbench/stellar-integrity-workbench/internal/reporting"
+	"github.com/LedgerWorkbench/stellar-integrity-workbench/internal/reportsafety"
 )
 
 func cloneManifestForCompare(t *testing.T, m *evidence.Manifest) *evidence.Manifest {
@@ -270,6 +271,12 @@ func TestRenderSafety_RejectsSensitiveContentInBothRenderers(t *testing.T) {
 		}
 		if _, err := reporting.RenderMarkdown(m); err != nil {
 			t.Fatalf("RenderMarkdown rejected safe HTTPS URL / relative path: %v", err)
+		}
+	})
+
+	t.Run("shared_sentinel_matches_reportsafety", func(t *testing.T) {
+		if !errors.Is(reporting.ErrUnsafeReportContent, reportsafety.ErrUnsafeReportContent) {
+			t.Fatal("reporting.ErrUnsafeReportContent must alias reportsafety.ErrUnsafeReportContent")
 		}
 	})
 }

@@ -18,6 +18,7 @@ import (
 	"github.com/LedgerWorkbench/stellar-integrity-workbench/internal/assertion"
 	"github.com/LedgerWorkbench/stellar-integrity-workbench/internal/corpus"
 	"github.com/LedgerWorkbench/stellar-integrity-workbench/internal/domain"
+	"github.com/LedgerWorkbench/stellar-integrity-workbench/internal/reportsafety"
 	"github.com/LedgerWorkbench/stellar-integrity-workbench/internal/source/localfile"
 )
 
@@ -90,6 +91,40 @@ func WriteBundle(evidenceRoot string, input BuildInput) (*WriteResult, error) {
 		return nil, err
 	}
 
+	artifactRefs := make([]ArtifactRef, 0, len(pending))
+	for _, art := range pending {
+		sumHex, size := ComputeSHA256(art.data)
+		artifactRefs = append(artifactRefs, ArtifactRef{
+			Path:       art.path,
+			Role:       art.role,
+			MediaType:  art.mediaType,
+			ByteLength: size,
+			SHA256:     sumHex,
+		})
+	}
+
+	manifest := buildManifest(input, decodedResult, artifactRefs)
+	if err := reportsafety.ValidateValue(manifest); err != nil {
+		return nil, err
+	}
+	for _, art := range pending {
+		if art.mediaType == "application/json" {
+			if err := reportsafety.ValidateJSON(art.data); err != nil {
+				return nil, fmt.Errorf("artifact %q: %w", art.path, err)
+			}
+		}
+	}
+
+	manifestBytes, err := json.MarshalIndent(manifest, "", "  ")
+	if err != nil {
+		return nil, fmt.Errorf("marshal evidence manifest: %w", err)
+	}
+	manifestBytes = append(manifestBytes, '\n')
+
+	if _, err := DecodeAndValidateManifest(manifestBytes); err != nil {
+		return nil, fmt.Errorf("self-check manifest failed: %w", err)
+	}
+
 	if err := root.Mkdir(runID, 0o700); err != nil {
 		if errors.Is(err, os.ErrExist) {
 			return nil, fmt.Errorf("%w: run bundle %q already exists", ErrBundleExists, runID)
@@ -113,36 +148,12 @@ func WriteBundle(evidenceRoot string, input BuildInput) (*WriteResult, error) {
 		return nil, fmt.Errorf("open run bundle root %q: %w", runID, err)
 	}
 
-	artifactRefs := make([]ArtifactRef, 0, len(pending))
 	for _, art := range pending {
 		if err := writeExclusiveInRoot(runRoot, art.path, art.data); err != nil {
 			_ = runRoot.Close()
 			cleanupPartial()
 			return nil, err
 		}
-		sumHex, size := ComputeSHA256(art.data)
-		artifactRefs = append(artifactRefs, ArtifactRef{
-			Path:       art.path,
-			Role:       art.role,
-			MediaType:  art.mediaType,
-			ByteLength: size,
-			SHA256:     sumHex,
-		})
-	}
-
-	manifest := buildManifest(input, decodedResult, artifactRefs)
-	manifestBytes, err := json.MarshalIndent(manifest, "", "  ")
-	if err != nil {
-		_ = runRoot.Close()
-		cleanupPartial()
-		return nil, fmt.Errorf("marshal evidence manifest: %w", err)
-	}
-	manifestBytes = append(manifestBytes, '\n')
-
-	if _, err := DecodeAndValidateManifest(manifestBytes); err != nil {
-		_ = runRoot.Close()
-		cleanupPartial()
-		return nil, fmt.Errorf("self-check manifest failed: %w", err)
 	}
 
 	if err := writeExclusiveInRoot(runRoot, ManifestFilename, manifestBytes); err != nil {

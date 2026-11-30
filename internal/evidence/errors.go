@@ -2,9 +2,17 @@
 // and independent read-only verification for Stellar Integrity Workbench runs.
 package evidence
 
-import "errors"
+import (
+	"errors"
+
+	"github.com/LedgerWorkbench/stellar-integrity-workbench/internal/reportsafety"
+)
 
 var (
+	// ErrUnsafeReportContent indicates that the evidence manifest or a JSON
+	// artifact contains disallowed sensitive content and was rejected before
+	// any run-specific files were written.
+	ErrUnsafeReportContent = reportsafety.ErrUnsafeReportContent
 	// ErrInvalidBundleInput indicates invalid or inconsistent inputs to WriteBundle.
 	ErrInvalidBundleInput = errors.New("invalid evidence bundle input")
 

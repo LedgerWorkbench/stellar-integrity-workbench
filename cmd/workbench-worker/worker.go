@@ -24,6 +24,7 @@ import (
 	"github.com/LedgerWorkbench/stellar-integrity-workbench/internal/domain"
 	"github.com/LedgerWorkbench/stellar-integrity-workbench/internal/evidence"
 	"github.com/LedgerWorkbench/stellar-integrity-workbench/internal/reporting"
+	"github.com/LedgerWorkbench/stellar-integrity-workbench/internal/reportsafety"
 	"github.com/LedgerWorkbench/stellar-integrity-workbench/internal/source/localfile"
 )
 
@@ -261,13 +262,28 @@ func executeRun(ctx context.Context, cfg runConfig, logger *slog.Logger) ([]byte
 		}
 		completedAt := time.Now().UTC()
 		run.CompletedAt = &completedAt
-		_, _ = persistBundleAndReports(cfg.OutputDir, evidence.BuildInput{
+		if _, persistErr := persistBundleAndReports(cfg.OutputDir, evidence.BuildInput{
 			Case:          domainCase,
 			Run:           run,
 			VerifiedInput: verifiedInput,
 			AdapterTarget: target,
 			Worker:        workerBuildMetadata(),
-		})
+		}); persistErr != nil {
+			if errors.Is(persistErr, reportsafety.ErrUnsafeReportContent) {
+				return nil, exitInputError, &workerError{
+					ExitCode: exitInputError,
+					Code:     "unsafe_report_content",
+					Message:  "adapter execution failed and failure evidence was rejected due to disallowed sensitive content",
+					Cause:    errors.Join(runErr, persistErr),
+				}
+			}
+			return nil, exitCode, &workerError{
+				ExitCode: exitCode,
+				Code:     "adapter_execution_and_evidence_failed",
+				Message:  "adapter execution failed and failure evidence could not be persisted",
+				Cause:    errors.Join(runErr, persistErr),
+			}
+		}
 		return nil, exitCode, &workerError{
 			ExitCode: exitCode,
 			Code:     errCode,
@@ -280,14 +296,29 @@ func executeRun(ctx context.Context, cfg runConfig, logger *slog.Logger) ([]byte
 		completedAt := time.Now().UTC()
 		run.State = domain.RunStateFailed
 		run.CompletedAt = &completedAt
-		_, _ = persistBundleAndReports(cfg.OutputDir, evidence.BuildInput{
+		if _, persistErr := persistBundleAndReports(cfg.OutputDir, evidence.BuildInput{
 			Case:          domainCase,
 			Run:           run,
 			VerifiedInput: verifiedInput,
 			AdapterTarget: target,
 			AdapterOutput: adapterOut,
 			Worker:        workerBuildMetadata(),
-		})
+		}); persistErr != nil {
+			if errors.Is(persistErr, reportsafety.ErrUnsafeReportContent) {
+				return nil, exitInputError, &workerError{
+					ExitCode: exitInputError,
+					Code:     "unsafe_report_content",
+					Message:  "adapter execution failed and failure evidence was rejected due to disallowed sensitive content",
+					Cause:    persistErr,
+				}
+			}
+			return nil, exitAdapterError, &workerError{
+				ExitCode: exitAdapterError,
+				Code:     "adapter_decode_and_evidence_failed",
+				Message:  fmt.Sprintf("adapter reported execution status %q (exit code %d) and failure evidence could not be persisted", adapterOut.Result.Execution.Status, adapterOut.ActualExitCode),
+				Cause:    persistErr,
+			}
+		}
 		return nil, exitAdapterError, &workerError{
 			ExitCode: exitAdapterError,
 			Code:     "adapter_decode_failed",
@@ -370,6 +401,14 @@ func executeRun(ctx context.Context, cfg runConfig, logger *slog.Logger) ([]byte
 		Worker:        workerBuildMetadata(),
 	})
 	if err != nil {
+		if errors.Is(err, reportsafety.ErrUnsafeReportContent) {
+			return nil, exitInputError, &workerError{
+				ExitCode: exitInputError,
+				Code:     "unsafe_report_content",
+				Message:  "evidence or report rejected due to disallowed sensitive content",
+				Cause:    err,
+			}
+		}
 		return nil, exitInternalError, &workerError{
 			ExitCode: exitInternalError,
 			Code:     "evidence_or_report_failed",
