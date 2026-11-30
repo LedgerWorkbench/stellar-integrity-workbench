@@ -81,7 +81,7 @@ Existing run bundles and report files are never overwritten.
 |---:|---|
 | `0` | Completed run with `pass` |
 | `1` | Invalid command, missing required flags, or usage error |
-| `2` | Invalid manifest, missing/unsafe input, input too large, byte-length mismatch, or SHA-256 mismatch |
+| `2` | Invalid manifest, missing/unsafe input, input too large, byte-length mismatch, SHA-256 mismatch, or unsafe report content |
 | `3` | Adapter unavailable, timeout, process failure, unsupported format/operation, or invalid adapter response |
 | `4` | Completed run with `regression` |
 | `5` | Internal failure, evidence write/verification failure, or report-generation failure |

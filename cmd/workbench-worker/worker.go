@@ -260,70 +260,20 @@ func executeRun(ctx context.Context, cfg runConfig, logger *slog.Logger) ([]byte
 		} else {
 			run.State = domain.RunStateFailed
 		}
-		completedAt := time.Now().UTC()
-		run.CompletedAt = &completedAt
-		if _, persistErr := persistBundleAndReports(cfg.OutputDir, evidence.BuildInput{
-			Case:          domainCase,
-			Run:           run,
-			VerifiedInput: verifiedInput,
-			AdapterTarget: target,
-			Worker:        workerBuildMetadata(),
-		}); persistErr != nil {
-			if errors.Is(persistErr, reportsafety.ErrUnsafeReportContent) {
-				return nil, exitInputError, &workerError{
-					ExitCode: exitInputError,
-					Code:     "unsafe_report_content",
-					Message:  "adapter execution failed and failure evidence was rejected due to disallowed sensitive content",
-					Cause:    errors.Join(runErr, persistErr),
-				}
-			}
-			return nil, exitCode, &workerError{
-				ExitCode: exitCode,
-				Code:     "adapter_execution_and_evidence_failed",
-				Message:  "adapter execution failed and failure evidence could not be persisted",
-				Cause:    errors.Join(runErr, persistErr),
-			}
-		}
-		return nil, exitCode, &workerError{
-			ExitCode: exitCode,
-			Code:     errCode,
-			Message:  "adapter execution did not complete",
-			Cause:    runErr,
-		}
+		return failAndPersistEvidence(
+			cfg.OutputDir, domainCase, run, startedAt, verifiedInput, target, nil,
+			exitCode, errCode, "adapter_execution_and_evidence_failed",
+			"adapter execution did not complete", runErr,
+		)
 	}
 
 	if adapterOut.Result.Execution.Status != adapter.ExecutionStatusCompleted || adapterOut.ActualExitCode != 0 {
-		completedAt := time.Now().UTC()
-		run.State = domain.RunStateFailed
-		run.CompletedAt = &completedAt
-		if _, persistErr := persistBundleAndReports(cfg.OutputDir, evidence.BuildInput{
-			Case:          domainCase,
-			Run:           run,
-			VerifiedInput: verifiedInput,
-			AdapterTarget: target,
-			AdapterOutput: adapterOut,
-			Worker:        workerBuildMetadata(),
-		}); persistErr != nil {
-			if errors.Is(persistErr, reportsafety.ErrUnsafeReportContent) {
-				return nil, exitInputError, &workerError{
-					ExitCode: exitInputError,
-					Code:     "unsafe_report_content",
-					Message:  "adapter execution failed and failure evidence was rejected due to disallowed sensitive content",
-					Cause:    persistErr,
-				}
-			}
-			return nil, exitAdapterError, &workerError{
-				ExitCode: exitAdapterError,
-				Code:     "adapter_decode_and_evidence_failed",
-				Message:  fmt.Sprintf("adapter reported execution status %q (exit code %d) and failure evidence could not be persisted", adapterOut.Result.Execution.Status, adapterOut.ActualExitCode),
-				Cause:    persistErr,
-			}
-		}
-		return nil, exitAdapterError, &workerError{
-			ExitCode: exitAdapterError,
-			Code:     "adapter_decode_failed",
-			Message:  fmt.Sprintf("adapter reported execution status %q (exit code %d)", adapterOut.Result.Execution.Status, adapterOut.ActualExitCode),
-		}
+		return failAndPersistEvidence(
+			cfg.OutputDir, domainCase, run, startedAt, verifiedInput, target, adapterOut,
+			exitAdapterError, "adapter_decode_failed", "adapter_decode_and_evidence_failed",
+			fmt.Sprintf("adapter reported execution status %q (exit code %d)", adapterOut.Result.Execution.Status, adapterOut.ActualExitCode),
+			nil,
+		)
 	}
 
 	// Step 5: Strictly decode semantic projection when non-null.
@@ -333,29 +283,31 @@ func executeRun(ctx context.Context, cfg runConfig, logger *slog.Logger) ([]byte
 		dec := json.NewDecoder(bytes.NewReader(*adapterOut.Result.SemanticProjection))
 		dec.DisallowUnknownFields()
 		if err := dec.Decode(&gp); err != nil {
-			return nil, exitAdapterError, &workerError{
-				ExitCode: exitAdapterError,
-				Code:     "invalid_semantic_projection",
-				Message:  "failed to decode adapter semantic_projection",
-				Cause:    err,
-			}
+			return failAndPersistEvidence(
+				cfg.OutputDir, domainCase, run, startedAt, verifiedInput, target, adapterOut,
+				exitAdapterError, "invalid_semantic_projection", "invalid_semantic_projection_and_evidence_failed",
+				"failed to decode adapter semantic_projection", err,
+			)
 		}
 		var extra any
 		if err := dec.Decode(&extra); err != io.EOF {
-			return nil, exitAdapterError, &workerError{
-				ExitCode: exitAdapterError,
-				Code:     "invalid_semantic_projection",
-				Message:  "trailing data in adapter semantic_projection",
+			trailErr := err
+			if trailErr == nil {
+				trailErr = fmt.Errorf("trailing JSON value in semantic_projection")
 			}
+			return failAndPersistEvidence(
+				cfg.OutputDir, domainCase, run, startedAt, verifiedInput, target, adapterOut,
+				exitAdapterError, "invalid_semantic_projection", "invalid_semantic_projection_and_evidence_failed",
+				"trailing data in adapter semantic_projection", trailErr,
+			)
 		}
 		domainProj, err = assertion.ProjectionFromGoIngest(&gp)
 		if err != nil {
-			return nil, exitAdapterError, &workerError{
-				ExitCode: exitAdapterError,
-				Code:     "invalid_semantic_projection",
-				Message:  "adapter semantic_projection failed domain mapping",
-				Cause:    err,
-			}
+			return failAndPersistEvidence(
+				cfg.OutputDir, domainCase, run, startedAt, verifiedInput, target, adapterOut,
+				exitAdapterError, "invalid_semantic_projection", "invalid_semantic_projection_and_evidence_failed",
+				"adapter semantic_projection failed domain mapping", err,
+			)
 		}
 	}
 
@@ -372,12 +324,11 @@ func executeRun(ctx context.Context, cfg runConfig, logger *slog.Logger) ([]byte
 		EvidenceRefs:        evidenceRefs,
 	})
 	if err != nil {
-		return nil, exitInternalError, &workerError{
-			ExitCode: exitInternalError,
-			Code:     "assertion_evaluation_failed",
-			Message:  "assertion evaluation failed",
-			Cause:    err,
-		}
+		return failAndPersistEvidence(
+			cfg.OutputDir, domainCase, run, startedAt, verifiedInput, target, adapterOut,
+			exitInternalError, "assertion_evaluation_failed", "assertion_evaluation_and_evidence_failed",
+			"assertion evaluation failed", err,
+		)
 	}
 
 	// Step 7 & 8 & 9: Complete run, write/verify evidence bundle, render/write reports.
@@ -426,6 +377,66 @@ func executeRun(ctx context.Context, cfg runConfig, logger *slog.Logger) ([]byte
 		"exit_code", exitCode,
 	)
 	return jsonReport, exitCode, nil
+}
+
+func failAndPersistEvidence(
+	outputDir string,
+	domainCase *domain.Case,
+	run *domain.Run,
+	startedAt time.Time,
+	verifiedInput *localfile.VerifiedInput,
+	target adapter.RequestTarget,
+	adapterOut *adapter.RunOutput,
+	exitCode int,
+	errCode string,
+	persistFailCode string,
+	errMessage string,
+	cause error,
+) ([]byte, int, error) {
+	completedAt := time.Now().UTC()
+	if completedAt.Before(startedAt) {
+		completedAt = startedAt
+	}
+	if run.State != domain.RunStateCancelled {
+		run.State = domain.RunStateFailed
+	}
+	run.Outcome = nil
+	run.CompletedAt = &completedAt
+
+	if _, persistErr := persistBundleAndReports(outputDir, evidence.BuildInput{
+		Case:          domainCase,
+		Run:           run,
+		VerifiedInput: verifiedInput,
+		AdapterTarget: target,
+		AdapterOutput: adapterOut,
+		Worker:        workerBuildMetadata(),
+	}); persistErr != nil {
+		combinedCause := persistErr
+		if cause != nil {
+			combinedCause = errors.Join(cause, persistErr)
+		}
+		if errors.Is(persistErr, reportsafety.ErrUnsafeReportContent) {
+			return nil, exitInputError, &workerError{
+				ExitCode: exitInputError,
+				Code:     "unsafe_report_content",
+				Message:  errMessage + " and failure evidence was rejected due to disallowed sensitive content",
+				Cause:    combinedCause,
+			}
+		}
+		return nil, exitCode, &workerError{
+			ExitCode: exitCode,
+			Code:     persistFailCode,
+			Message:  errMessage + " and failure evidence could not be persisted",
+			Cause:    combinedCause,
+		}
+	}
+
+	return nil, exitCode, &workerError{
+		ExitCode: exitCode,
+		Code:     errCode,
+		Message:  errMessage,
+		Cause:    cause,
+	}
 }
 
 func persistBundleAndReports(outputDir string, input evidence.BuildInput) ([]byte, error) {

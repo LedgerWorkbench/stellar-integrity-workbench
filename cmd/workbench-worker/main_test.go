@@ -610,3 +610,264 @@ func TestWorker_FailedRunEvidencePersistenceErrorNotIgnored(t *testing.T) {
 	}
 	_ = reportsafety.ErrUnsafeReportContent // ensure package referenced
 }
+
+func buildTestAdapterWithCustomProjection(t *testing.T, projJSON string) string {
+	t.Helper()
+	srcDir := t.TempDir()
+	src := fmt.Sprintf(`package main
+
+import (
+	"encoding/json"
+	"fmt"
+	"io"
+	"os"
+)
+
+func main() {
+	reqBytes, err := io.ReadAll(os.Stdin)
+	if err != nil {
+		os.Exit(4)
+	}
+	var req struct {
+		RunID       string `+"`json:\"run_id\"`"+`
+		CaseID      string `+"`json:\"case_id\"`"+`
+		InputSHA256 string `+"`json:\"input_sha256\"`"+`
+		Target      struct {
+			AdapterID      string `+"`json:\"adapter_id\"`"+`
+			AdapterVersion string `+"`json:\"adapter_version\"`"+`
+			SDKVersion     string `+"`json:\"sdk_version\"`"+`
+		} `+"`json:\"target\"`"+`
+	}
+	if err := json.Unmarshal(reqBytes, &req); err != nil {
+		os.Exit(4)
+	}
+
+	rawProj := json.RawMessage(%q)
+	res := map[string]any{
+		"schema_version":      "1",
+		"run_id":              req.RunID,
+		"case_id":             req.CaseID,
+		"adapter_id":          req.Target.AdapterID,
+		"adapter_version":     req.Target.AdapterVersion,
+		"sdk_version":         req.Target.SDKVersion,
+		"execution":           map[string]any{"status": "completed", "exit_code": 0, "duration_ms": 1},
+		"input":               map[string]any{"sha256": req.InputSHA256},
+		"decode":              map[string]any{"status": "success", "detected_type": "LedgerCloseMeta"},
+		"semantic_projection": rawProj,
+		"diagnostics":         []any{},
+		"capabilities_used":   []string{"decode_ledger_meta"},
+	}
+	b, _ := json.Marshal(res)
+	fmt.Printf("%%s\n", b)
+}
+`, projJSON)
+
+	mainPath := filepath.Join(srcDir, "main.go")
+	if err := os.WriteFile(mainPath, []byte(src), 0o600); err != nil {
+		t.Fatalf("write test adapter: %v", err)
+	}
+	suffix := ""
+	if runtime.GOOS == "windows" {
+		suffix = ".exe"
+	}
+	binPath := filepath.Join(srcDir, "test-proj-adapter"+suffix)
+	cmd := exec.Command("go", "build", "-o", binPath, mainPath)
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("build test adapter: %v\n%s", err, string(out))
+	}
+	return binPath
+}
+
+func findSingleRunID(t *testing.T, outDir string) string {
+	t.Helper()
+	entries, err := os.ReadDir(outDir)
+	if err != nil {
+		t.Fatalf("ReadDir(outDir): %v", err)
+	}
+	var runID string
+	for _, e := range entries {
+		if e.IsDir() && strings.HasPrefix(e.Name(), "run_") {
+			if runID != "" {
+				t.Fatalf("expected single run dir, found multiple (%s, %s)", runID, e.Name())
+			}
+			runID = e.Name()
+		}
+	}
+	if runID == "" {
+		t.Fatalf("expected a persisted run_<id> directory in %s, found %v", outDir, entries)
+	}
+	return runID
+}
+
+func TestWorker_DownstreamProcessingFailuresPreserveFailedEvidence(t *testing.T) {
+	payload := makeSyntheticLedgerXDR(t, 4242, 21)
+
+	t.Run("unusable_semantic_projection_persists_failed_bundle_and_verifies", func(t *testing.T) {
+		mPath, root, rel, outDir, _ := makeSyntheticCorpusAndManifest(t, payload, 4242)
+		badProjBin := buildTestAdapterWithCustomProjection(t, `{"unknown_field":true}`)
+
+		_, code, err := executeRun(context.Background(), runConfig{
+			ManifestPath:      mPath,
+			InputRoot:         root,
+			InputObject:       rel,
+			OutputDir:         outDir,
+			TimeoutMs:         adapter.DefaultTimeoutMs,
+			MaxInputBytes:     1024 * 1024,
+			MaxOutputBytes:    1024 * 1024,
+			adapterBinaryPath: badProjBin,
+		}, discardLogger())
+		if err == nil || code != exitAdapterError {
+			t.Fatalf("got code=%d err=%v, want exitAdapterError (%d)", code, err, exitAdapterError)
+		}
+		var we *workerError
+		if !errors.As(err, &we) || we.Code != "invalid_semantic_projection" {
+			t.Fatalf("unexpected workerError: %v", err)
+		}
+
+		runID := findSingleRunID(t, outDir)
+		vr, vErr := evidence.VerifyBundle(outDir, runID)
+		if vErr != nil {
+			t.Fatalf("VerifyBundle(%s) failed: %v", runID, vErr)
+		}
+		mBytes, err := os.ReadFile(filepath.Join(outDir, runID, "manifest.json"))
+		if err != nil {
+			t.Fatalf("read manifest.json: %v", err)
+		}
+		m, err := evidence.DecodeAndValidateManifest(mBytes)
+		if err != nil {
+			t.Fatalf("DecodeAndValidateManifest: %v", err)
+		}
+		if m.Run.State != domain.RunStateFailed {
+			t.Errorf("Run.State = %s, want failed", m.Run.State)
+		}
+		if m.Run.Outcome != nil {
+			t.Errorf("Run.Outcome = %v, want nil (no conformance outcome)", *m.Run.Outcome)
+		}
+		if vr.ArtifactCount != 2 {
+			t.Errorf("ArtifactCount = %d, want 2 (adapter-stdout.json + semantic-projection.json)", vr.ArtifactCount)
+		}
+		stdoutArt, err := os.ReadFile(filepath.Join(outDir, runID, "artifacts", "adapter-stdout.json"))
+		if err != nil || !bytes.Contains(stdoutArt, []byte(`"unknown_field":true`)) {
+			t.Errorf("adapter-stdout.json missing original adapter output: err=%v", err)
+		}
+	})
+
+	t.Run("assertion_evaluation_failure_persists_failed_bundle_and_verifies", func(t *testing.T) {
+		mPath, root, rel, outDir, _ := makeSyntheticCorpusAndManifest(t, payload, 4242)
+
+		// Inject duplicate assertion_id into schema-valid manifest so assertion.Evaluate fails.
+		raw, err := os.ReadFile(mPath)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var mDoc map[string]any
+		if err := json.Unmarshal(raw, &mDoc); err != nil {
+			t.Fatal(err)
+		}
+		exps := mDoc["expectations"].([]any)
+		exps[1].(map[string]any)["assertion_id"] = exps[0].(map[string]any)["assertion_id"]
+		updated, _ := json.MarshalIndent(mDoc, "", "  ")
+		if err := os.WriteFile(mPath, updated, 0o600); err != nil {
+			t.Fatal(err)
+		}
+
+		_, code, err := executeRun(context.Background(), runConfig{
+			ManifestPath:      mPath,
+			InputRoot:         root,
+			InputObject:       rel,
+			OutputDir:         outDir,
+			TimeoutMs:         adapter.DefaultTimeoutMs,
+			MaxInputBytes:     1024 * 1024,
+			MaxOutputBytes:    1024 * 1024,
+			adapterBinaryPath: testGoIngestBin,
+		}, discardLogger())
+		if err == nil || code != exitInternalError {
+			t.Fatalf("got code=%d err=%v, want exitInternalError (%d)", code, err, exitInternalError)
+		}
+		var we *workerError
+		if !errors.As(err, &we) || we.Code != "assertion_evaluation_failed" {
+			t.Fatalf("unexpected workerError: %v", err)
+		}
+
+		runID := findSingleRunID(t, outDir)
+		if _, vErr := evidence.VerifyBundle(outDir, runID); vErr != nil {
+			t.Fatalf("VerifyBundle(%s) failed: %v", runID, vErr)
+		}
+		mBytes, _ := os.ReadFile(filepath.Join(outDir, runID, "manifest.json"))
+		m, err := evidence.DecodeAndValidateManifest(mBytes)
+		if err != nil {
+			t.Fatalf("DecodeAndValidateManifest: %v", err)
+		}
+		if m.Run.State != domain.RunStateFailed || m.Run.Outcome != nil {
+			t.Errorf("unexpected state/outcome: %s / %v", m.Run.State, m.Run.Outcome)
+		}
+	})
+
+	t.Run("downstream_failure_plus_persistence_failure_preserves_both_errors", func(t *testing.T) {
+		if os.Geteuid() == 0 {
+			t.Skip("skipping read-only directory permission test when running as root")
+		}
+		mPath, root, rel, outDir, _ := makeSyntheticCorpusAndManifest(t, payload, 4242)
+		badProjBin := buildTestAdapterWithCustomProjection(t, `{"unknown_field":true}`)
+
+		if err := os.Chmod(outDir, 0o500); err != nil {
+			t.Fatalf("chmod outDir: %v", err)
+		}
+		defer func() { _ = os.Chmod(outDir, 0o755) }()
+
+		_, code, err := executeRun(context.Background(), runConfig{
+			ManifestPath:      mPath,
+			InputRoot:         root,
+			InputObject:       rel,
+			OutputDir:         outDir,
+			TimeoutMs:         adapter.DefaultTimeoutMs,
+			MaxInputBytes:     1024 * 1024,
+			MaxOutputBytes:    1024 * 1024,
+			adapterBinaryPath: badProjBin,
+		}, discardLogger())
+		if err == nil || code != exitAdapterError {
+			t.Fatalf("got code=%d err=%v, want exitAdapterError", code, err)
+		}
+		var we *workerError
+		if !errors.As(err, &we) || we.Code != "invalid_semantic_projection_and_evidence_failed" {
+			t.Fatalf("unexpected workerError: %v", err)
+		}
+		if !strings.Contains(we.Error(), "unknown field") || !strings.Contains(we.Error(), "permission denied") {
+			t.Errorf("expected error to preserve both projection decode error and persistence error, got: %v", we)
+		}
+	})
+
+	t.Run("unsafe_content_in_adapter_output_rejected_before_persistence", func(t *testing.T) {
+		mPath, root, rel, outDir, _ := makeSyntheticCorpusAndManifest(t, payload, 4242)
+		secret := "secret-adapter-key-123"
+		unsafeProjBin := buildTestAdapterWithCustomProjection(t, fmt.Sprintf(`{"nested":{"apiKey":%q}}`, secret))
+
+		_, code, err := executeRun(context.Background(), runConfig{
+			ManifestPath:      mPath,
+			InputRoot:         root,
+			InputObject:       rel,
+			OutputDir:         outDir,
+			TimeoutMs:         adapter.DefaultTimeoutMs,
+			MaxInputBytes:     1024 * 1024,
+			MaxOutputBytes:    1024 * 1024,
+			adapterBinaryPath: unsafeProjBin,
+		}, discardLogger())
+		if err == nil || code != exitInputError {
+			t.Fatalf("got code=%d err=%v, want exitInputError (%d)", code, err, exitInputError)
+		}
+		var we *workerError
+		if !errors.As(err, &we) || we.Code != "unsafe_report_content" {
+			t.Fatalf("unexpected workerError: %v", err)
+		}
+		if strings.Contains(err.Error(), secret) {
+			t.Errorf("error leaked secret %q: %v", secret, err)
+		}
+		entries, err := os.ReadDir(outDir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(entries) != 0 {
+			t.Errorf("expected no persisted files in outDir, found %v", entries)
+		}
+	})
+}

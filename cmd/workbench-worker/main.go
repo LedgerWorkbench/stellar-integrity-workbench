@@ -170,7 +170,7 @@ Run flags:
 Exit Codes:
   0  Completed run with pass
   1  Invalid command, missing required flags, or usage error
-  2  Input or manifest validation error
+  2  Input, manifest, or report-safety validation error
   3  Adapter unavailable, timeout, process failure, or invalid adapter response
   4  Completed run with regression
   5  Internal, evidence, or report generation failure
