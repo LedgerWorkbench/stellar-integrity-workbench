@@ -548,7 +548,7 @@ func TestEndToEnd_UnsafeManifestRejectedBeforePersistence(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &env); err != nil {
 		t.Fatalf("unmarshal JSON error envelope: %v\nstdout: %s", err, stdout.String())
 	}
-	if env.Status != "error" || env.Code != "unsafe_report_content" {
+	if env.Status != "error" || env.Code != "unsafe_manifest_content" {
 		t.Errorf("unexpected error envelope: %+v", env)
 	}
 	if strings.Contains(env.Message, secretPath) {
@@ -868,6 +868,210 @@ func TestWorker_DownstreamProcessingFailuresPreserveFailedEvidence(t *testing.T)
 		}
 		if len(entries) != 0 {
 			t.Errorf("expected no persisted files in outDir, found %v", entries)
+		}
+	})
+}
+
+func TestEndToEnd_SensitiveExpectationsAndLoggingDefense(t *testing.T) {
+	payload := makeSyntheticLedgerXDR(t, 4242, 21)
+
+	t.Run("TestA_sensitive_bearer_token_in_transaction_hash_present", func(t *testing.T) {
+		mPath, root, rel, outDir, _ := makeSyntheticCorpusAndManifest(t, payload, 4242)
+		secretToken := "secret_manifest_token_12345"
+		bearerVal := "Bearer " + secretToken
+
+		raw, err := os.ReadFile(mPath)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var mDoc map[string]any
+		if err := json.Unmarshal(raw, &mDoc); err != nil {
+			t.Fatal(err)
+		}
+		mDoc["expectations"] = []map[string]any{
+			{
+				"assertion_id": "assertion_tx_hash",
+				"kind":         "transaction_hash_present",
+				"expected":     bearerVal,
+				"description":  "Check transaction hash",
+			},
+		}
+		updated, _ := json.MarshalIndent(mDoc, "", "  ")
+		if err := os.WriteFile(mPath, updated, 0o600); err != nil {
+			t.Fatal(err)
+		}
+
+		// 1. Subprocess CLI with --json
+		cmd := exec.Command(testWorkerBin, "run",
+			"--manifest", mPath,
+			"--input-root", root,
+			"--input", rel,
+			"--output-dir", outDir,
+			"--json",
+		)
+		var stdout, stderr bytes.Buffer
+		cmd.Stdout = &stdout
+		cmd.Stderr = &stderr
+		runErr := cmd.Run()
+		ee, ok := runErr.(*exec.ExitError)
+		if !ok || ee.ExitCode() != exitInputError {
+			t.Fatalf("exit code = %v, want %d (stderr: %s)", runErr, exitInputError, stderr.String())
+		}
+		if strings.Contains(stdout.String(), secretToken) || strings.Contains(stderr.String(), secretToken) {
+			t.Fatalf("bearer token leaked to stdout or stderr\nstdout: %s\nstderr: %s", stdout.String(), stderr.String())
+		}
+		var env jsonErrorEnvelope
+		if err := json.Unmarshal(stdout.Bytes(), &env); err != nil {
+			t.Fatalf("unmarshal JSON error envelope: %v", err)
+		}
+		if env.Status != "error" || env.Code != "unsafe_manifest_content" {
+			t.Errorf("unexpected error envelope: %+v", env)
+		}
+		entries, _ := os.ReadDir(outDir)
+		if len(entries) != 0 {
+			t.Errorf("expected empty output dir, found %v", entries)
+		}
+
+		// 2. Verify adapter is not executed (pointing adapterBinaryPath to nonexistent path).
+		_, code, execErr := executeRun(context.Background(), runConfig{
+			ManifestPath:      mPath,
+			InputRoot:         root,
+			InputObject:       rel,
+			OutputDir:         outDir,
+			TimeoutMs:         adapter.DefaultTimeoutMs,
+			MaxInputBytes:     1024 * 1024,
+			MaxOutputBytes:    1024 * 1024,
+			adapterBinaryPath: "/nonexistent/adapter/should/not/run",
+		}, discardLogger())
+		if code != exitInputError || !errors.Is(execErr, reportsafety.ErrUnsafeReportContent) {
+			t.Errorf("got code=%d err=%v, want exitInputError wrapping ErrUnsafeReportContent", code, execErr)
+		}
+	})
+
+	t.Run("TestB_sensitive_local_path_in_input_hash_equals", func(t *testing.T) {
+		mPath, root, rel, outDir, _ := makeSyntheticCorpusAndManifest(t, payload, 4242)
+		secretPath := "/home/user/private/key.txt"
+
+		raw, err := os.ReadFile(mPath)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var mDoc map[string]any
+		if err := json.Unmarshal(raw, &mDoc); err != nil {
+			t.Fatal(err)
+		}
+		mDoc["expectations"] = []map[string]any{
+			{
+				"assertion_id": "assertion_input_hash",
+				"kind":         "input_hash_equals",
+				"expected":     secretPath,
+				"description":  "Check input hash",
+			},
+		}
+		updated, _ := json.MarshalIndent(mDoc, "", "  ")
+		if err := os.WriteFile(mPath, updated, 0o600); err != nil {
+			t.Fatal(err)
+		}
+
+		cmd := exec.Command(testWorkerBin, "run",
+			"--manifest", mPath,
+			"--input-root", root,
+			"--input", rel,
+			"--output-dir", outDir,
+			"--json",
+		)
+		var stdout, stderr bytes.Buffer
+		cmd.Stdout = &stdout
+		cmd.Stderr = &stderr
+		runErr := cmd.Run()
+		ee, ok := runErr.(*exec.ExitError)
+		if !ok || ee.ExitCode() != exitInputError {
+			t.Fatalf("exit code = %v, want %d (stderr: %s)", runErr, exitInputError, stderr.String())
+		}
+		if strings.Contains(stdout.String(), secretPath) || strings.Contains(stderr.String(), secretPath) {
+			t.Fatalf("local path leaked to stdout or stderr\nstdout: %s\nstderr: %s", stdout.String(), stderr.String())
+		}
+		var env jsonErrorEnvelope
+		if err := json.Unmarshal(stdout.Bytes(), &env); err != nil {
+			t.Fatalf("unmarshal JSON error envelope: %v", err)
+		}
+		if env.Status != "error" || env.Code != "unsafe_manifest_content" {
+			t.Errorf("unexpected error envelope: %+v", env)
+		}
+		entries, _ := os.ReadDir(outDir)
+		if len(entries) != 0 {
+			t.Errorf("expected empty output dir, found %v", entries)
+		}
+	})
+
+	t.Run("TestC_raw_cause_logging_defense", func(t *testing.T) {
+		secretCause := "raw sensitive cause: Bearer leaked_cause_token_999"
+		we := &workerError{
+			ExitCode: exitInputError,
+			Code:     "manifest_validation_failed",
+			Message:  "corpus manifest validation failed",
+			Cause:    errors.New(secretCause),
+		}
+
+		if !strings.Contains(errors.Unwrap(we).Error(), "leaked_cause_token_999") {
+			t.Fatal("workerError must preserve Cause for internal inspection")
+		}
+
+		for _, jsonOut := range []bool{false, true} {
+			var stdout, stderr bytes.Buffer
+			logger := slog.New(slog.NewJSONHandler(&stderr, &slog.HandlerOptions{Level: slog.LevelInfo}))
+			logAndEmitWorkerError(context.Background(), logger, &stdout, &stderr, jsonOut, exitInputError, we)
+
+			if strings.Contains(stdout.String(), "leaked_cause_token_999") {
+				t.Errorf("stdout leaked raw cause (json=%v): %s", jsonOut, stdout.String())
+			}
+			if strings.Contains(stderr.String(), "leaked_cause_token_999") {
+				t.Errorf("stderr leaked raw cause (json=%v): %s", jsonOut, stderr.String())
+			}
+			if !strings.Contains(stderr.String(), "manifest_validation_failed") ||
+				!strings.Contains(stderr.String(), "corpus manifest validation failed") {
+				t.Errorf("stderr missing sanitized error code/message (json=%v): %s", jsonOut, stderr.String())
+			}
+		}
+	})
+
+	t.Run("TestD_safe_manifest_compatibility", func(t *testing.T) {
+		mPath, root, rel, outDir, _ := makeSyntheticCorpusAndManifest(t, payload, 4242)
+
+		raw, err := os.ReadFile(mPath)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var mDoc map[string]any
+		if err := json.Unmarshal(raw, &mDoc); err != nil {
+			t.Fatal(err)
+		}
+		srcObj := mDoc["source"].(map[string]any)
+		srcObj["url"] = "https://aws-public-blockchain.s3.amazonaws.com/v1.1/stellar/ledgers/pubnet/sample.xdr.zst"
+		updated, _ := json.MarshalIndent(mDoc, "", "  ")
+		if err := os.WriteFile(mPath, updated, 0o600); err != nil {
+			t.Fatal(err)
+		}
+
+		cmd := exec.Command(testWorkerBin, "run",
+			"--manifest", mPath,
+			"--input-root", root,
+			"--input", rel,
+			"--output-dir", outDir,
+			"--json",
+		)
+		var stdout, stderr bytes.Buffer
+		cmd.Stdout = &stdout
+		cmd.Stderr = &stderr
+		if err := cmd.Run(); err != nil {
+			t.Fatalf("safe manifest run failed: %v\nstderr: %s", err, stderr.String())
+		}
+		m, err := evidence.DecodeAndValidateManifest(stdout.Bytes())
+		if err != nil {
+			t.Fatalf("DecodeAndValidateManifest: %v", err)
+		}
+		if _, err := evidence.VerifyBundle(outDir, m.RunID); err != nil {
+			t.Fatalf("VerifyBundle: %v", err)
 		}
 	})
 }

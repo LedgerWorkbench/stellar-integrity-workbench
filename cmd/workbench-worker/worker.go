@@ -129,6 +129,15 @@ func executeRun(ctx context.Context, cfg runConfig, logger *slog.Logger) ([]byte
 		}
 	}
 
+	if err := reportsafety.ValidateJSON(manifestBytes); err != nil {
+		return nil, exitInputError, &workerError{
+			ExitCode: exitInputError,
+			Code:     "unsafe_manifest_content",
+			Message:  "corpus manifest contains invalid JSON or disallowed sensitive content",
+			Cause:    err,
+		}
+	}
+
 	domainCase, _, err := corpus.ValidateManifestBytes(manifestBytes)
 	if err != nil {
 		return nil, exitInputError, &workerError{

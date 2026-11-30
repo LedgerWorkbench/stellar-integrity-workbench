@@ -55,7 +55,7 @@ Verify the build:
 | `--max-input-bytes` | Maximum allowed input bytes (default: `67108864` / 64 MiB) |
 | `--max-output-bytes` | Maximum allowed adapter stdout bytes (default: `10485760` / 10 MiB) |
 
-Diagnostics and structured logs are written to `stderr`. In `--json` mode, `stdout` receives exactly one JSON document.
+Diagnostics and structured logs are written to `stderr` (CLI logs emit sanitized error codes and messages without raw untrusted error causes). Raw corpus manifests undergo pattern-based sensitive-content validation before schema parsing (defense in depth, not exhaustive secret detection) and unsafe manifests are rejected with exit code `2`. In `--json` mode, `stdout` receives exactly one JSON document.
 
 ## Output Layout
 

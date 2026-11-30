@@ -117,19 +117,7 @@ func runCommand(ctx context.Context, args []string, stdout, stderr io.Writer, lo
 
 	jsonReport, exitCode, err := executeRun(ctx, cfg, logger)
 	if err != nil {
-		var we *workerError
-		code := "internal_error"
-		msg := "worker execution failed"
-		if errors.As(err, &we) {
-			code = we.Code
-			msg = we.Message
-		}
-		logger.ErrorContext(ctx, "workbench-worker failed", "code", code, "exit_code", exitCode, "error", err)
-		if cfg.JSONOutput {
-			emitJSONError(stdout, code, msg)
-		} else {
-			fmt.Fprintf(stderr, "error (%s): %s\n", code, msg)
-		}
+		logAndEmitWorkerError(ctx, logger, stdout, stderr, cfg.JSONOutput, exitCode, err)
 		return exitCode
 	}
 
@@ -137,6 +125,23 @@ func runCommand(ctx context.Context, args []string, stdout, stderr io.Writer, lo
 		_, _ = stdout.Write(jsonReport)
 	}
 	return exitCode
+}
+
+func logAndEmitWorkerError(ctx context.Context, logger *slog.Logger, stdout, stderr io.Writer, jsonOutput bool, exitCode int, err error) {
+	var we *workerError
+	code := "internal_error"
+	msg := "worker execution failed"
+	if errors.As(err, &we) {
+		code = we.Code
+		msg = we.Message
+	}
+	// Never log raw untrusted error causes to CLI stderr/logs.
+	logger.ErrorContext(ctx, "workbench-worker failed", "code", code, "exit_code", exitCode, "message", msg)
+	if jsonOutput {
+		emitJSONError(stdout, code, msg)
+	} else {
+		fmt.Fprintf(stderr, "error (%s): %s\n", code, msg)
+	}
 }
 
 func emitJSONError(w io.Writer, code, message string) {
