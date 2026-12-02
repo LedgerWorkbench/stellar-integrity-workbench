@@ -330,16 +330,35 @@ func VerifyComparisonReport(outputDir, comparisonID string) (*ComparisonVerifica
 	if err := reportsafety.ValidateJSON(raw); err != nil {
 		return nil, err
 	}
-	report, err := DecodeAndValidateComparisonReport(raw)
+	schemaVer, r1, r2, err := DecodeAndValidateComparisonReportAny(raw)
 	if err != nil {
 		return nil, err
 	}
-	if report.ComparisonID != comparisonID {
-		return nil, fmt.Errorf("%w: comparison_id %q does not match %q",
-			ErrRunIDMismatch, report.ComparisonID, comparisonID)
+
+	var (
+		gotComparisonID string
+		input           ComparisonInput
+		runs            []ComparisonRunRef
+	)
+	switch schemaVer {
+	case ComparisonSchemaVersion:
+		gotComparisonID = r1.ComparisonID
+		input = r1.Input
+		runs = r1.Runs
+	case ComparisonSchemaVersionV2:
+		gotComparisonID = r2.ComparisonID
+		input = r2.Input
+		runs = r2.Runs
+	default:
+		return nil, fmt.Errorf("%w: unsupported comparison schema_version %q", ErrManifestInvalid, schemaVer)
 	}
 
-	verifiedRuns, err := verifyReferencedRunsList(cleanDir, report)
+	if gotComparisonID != comparisonID {
+		return nil, fmt.Errorf("%w: comparison_id %q does not match %q",
+			ErrRunIDMismatch, gotComparisonID, comparisonID)
+	}
+
+	verifiedRuns, err := verifyReferencedRunRefs(cleanDir, input, runs, schemaVer == ComparisonSchemaVersionV2)
 	if err != nil {
 		return nil, err
 	}
@@ -353,14 +372,21 @@ func VerifyComparisonReport(outputDir, comparisonID string) (*ComparisonVerifica
 }
 
 func verifyReferencedRuns(cleanDir string, report *ComparisonReport) error {
-	_, err := verifyReferencedRunsList(cleanDir, report)
+	_, err := verifyReferencedRunRefs(cleanDir, report.Input, report.Runs, false)
 	return err
 }
 
-func verifyReferencedRunsList(cleanDir string, report *ComparisonReport) ([]VerificationResult, error) {
+func verifyReferencedRunRefs(cleanDir string, input ComparisonInput, runs []ComparisonRunRef, checkAdapterID bool) ([]VerificationResult, error) {
+	if err := validateUniqueRunRefs(runs); err != nil {
+		return nil, err
+	}
 	var verified []VerificationResult
-	for _, r := range report.Runs {
+	for _, r := range runs {
 		if r.BundleManifestSHA256 == nil {
+			if r.RunState == domain.RunStateCompleted {
+				return nil, fmt.Errorf("%w: completed run %q (%s) is missing bundle_manifest_sha256",
+					ErrInvalidBundleInput, r.RunID, r.AdapterID)
+			}
 			continue
 		}
 		vr, err := VerifyBundle(cleanDir, r.RunID)
@@ -380,10 +406,14 @@ func verifyReferencedRunsList(cleanDir string, report *ComparisonReport) ([]Veri
 		if err != nil {
 			return nil, fmt.Errorf("decode referenced run manifest %q: %w", r.RunID, err)
 		}
-		if m.Input.SHA256 != report.Input.SHA256 || m.Input.ByteLength != report.Input.ByteLength {
+		if checkAdapterID && m.Adapter.AdapterID != r.AdapterID {
+			return nil, fmt.Errorf("%w: referenced run %q adapter_id %q != comparison reference %q",
+				ErrInvalidBundleInput, r.RunID, m.Adapter.AdapterID, r.AdapterID)
+		}
+		if m.Input.SHA256 != input.SHA256 || m.Input.ByteLength != input.ByteLength {
 			return nil, fmt.Errorf("%w: referenced run %q input (%s, %d) != comparison input (%s, %d)",
 				ErrInvalidBundleInput, r.RunID, m.Input.SHA256, m.Input.ByteLength,
-				report.Input.SHA256, report.Input.ByteLength)
+				input.SHA256, input.ByteLength)
 		}
 		verified = append(verified, *vr)
 	}
