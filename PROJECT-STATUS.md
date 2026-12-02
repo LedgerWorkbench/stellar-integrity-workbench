@@ -1,94 +1,76 @@
 # Project Status: Stellar Integrity Workbench
 
 **Repository:** `LedgerWorkbench/stellar-integrity-workbench`
-**Active Feature Branch:** `feat/phase8-rust-xdr-conformance`
-**Main Baseline:** `0bb24baf9954e4c96a8b04b13187a791e699063d` (unchanged)
-**Phase 6 Baseline (`feat/core-engine-foundation`):** `620d8f3c0a627f693060d97a523cc27575ef5c6a` (unchanged)
-**Phase 7 Baseline (`feat/js-adapter-conformance`):** `41d59c8d497de65ef502a98fd34c2d4c65c9c628` (unchanged)
+**Main HEAD:** `39cb8a36f45d53ee0ee7140e479a688a4ed7c0b2` (Phase 8 completed and merged)
+**Active Documentation Branch:** `docs/adr-003-historical-operation-conformance`
 
-## 1. Completed Phases and Implementation Units
+## 1. Completed Phases
 
-### Phase 6: Core Engine Foundation (`feat/core-engine-foundation`, `620d8f3`)
-- Corpus manifest schema (`1.0.0`), root-confined `localfile.Store`, Adapter Process Protocol v1, `go-ingest-adapter` (`github.com/stellar/go-stellar-sdk v0.9.0`), typed assertion engine, immutable `O_EXCL` `0400` evidence bundles, JSON/Markdown reporting, pre-persistence `reportsafety`, `workbench-worker` CLI, and GitHub Actions CI.
+- **Phase 6 — Core Engine Foundation:** Corpus manifest schema (`1.0.0`), root-confined `localfile.Store`, Adapter Process Protocol v1, `go-ingest-adapter` (`github.com/stellar/go-stellar-sdk v0.9.0`), typed assertion engine, immutable `O_EXCL` `0400` evidence bundles, JSON/Markdown reporting, pre-persistence `reportsafety`, `workbench-worker` CLI, and GitHub Actions CI.
+- **Phase 7 — Independent JavaScript SDK Integration:** ADR-001, shared `LedgerSemanticProjection` v1 contract and canonical SHA-256 hashing, `adapters/js-xdr-adapter` (`@stellar/stellar-sdk@17.4.0` on Node.js `24.21.0`), `ProcessRunner` fixed-arg execution, `comparison-report.schema.json` (`1.0.0`), `workbench-worker compare`, and authentic Pubnet ledger `65695102` two-way verification.
+- **Phase 8 — Independent Rust XDR Adapter & Multi-Way Conformance (Merged to `main` at `39cb8a36`):** ADR-002, `adapters/rust-xdr-adapter` (`stellar-xdr = "=30.0.0"`, `rustc 1.97.1`), trusted `rust-xdr` registration, `schemas/comparison-report-v2.schema.json` (`2.0.0`), adapter-neutral `CompareProjectionsMulti`, `workbench-worker compare` 3-way default + `--adapters`, CI integration (`dtolnay/rust-toolchain`), and authentic Pubnet ledger `65695102` three-way parity (`cmp_28486388ead51cf5422aa0d364a0e9a7`, 233/233 fields match, canonical projection SHA-256 `6bda26f190b207f033a7023de7b79c9b36f4a0e8d21dd6c9ce93c85b33b5cc5c`).
 
-### Phase 7: Independent JavaScript SDK Integration (`feat/js-adapter-conformance`, `41d59c8`)
-- ADR-001, shared `LedgerSemanticProjection` v1 contract and canonical SHA-256 hashing, `adapters/js-xdr-adapter` (`@stellar/stellar-sdk@17.4.0` on Node.js `24.21.0`), `ProcessRunner` fixed-arg execution, two-way `comparison-report.schema.json` (`1.0.0`), `workbench-worker compare`, and authentic Pubnet ledger `65695102` two-way verification.
+## 2. Post-Merge CI Verification (`main`)
 
-### Phase 8: Independent Rust XDR Adapter & Multi-Way Conformance (`feat/phase8-rust-xdr-conformance`)
-- **Unit 0 (`e9bd064`):** Accepted ADR-002 ([`docs/architecture/adr-002-rust-xdr-conformance.md`](docs/architecture/adr-002-rust-xdr-conformance.md)).
-- **Unit 1 (`71c3a83`):** Verified stable `rustc 1.97.1` / `cargo 1.97.1` compatibility with `stellar-xdr = "=30.0.0"` (`rust-version = "1.87.0"`), explicit `Limits`, trailing-byte rejection, and committed `Cargo.lock`.
-- **Units 2–4 (`0556352`, `84e059c`, `a4925ae`):** Independent Rust XDR adapter (`adapters/rust-xdr-adapter`) implementing Protocol v1, `LedgerCloseMeta` V0/V1/V2 decoding (`Limits { depth: 500, len }`), and `LedgerSemanticProjection` v1.
-- **Unit 5 (`91e36a0`):** Registered `rust-xdr` in `internal/adapter.NewProductionRegistry` with `ProcessRunner` integration tests.
-- **Units 6–7 (`06f9905`, `e870bfc`):** Added `schemas/comparison-report-v2.schema.json` (`2.0.0`), adapter-neutral `CompareProjectionsMulti` (2–8 allowlisted adapters, disagreement groups), `WriteComparisonReportV2`, and `schema_version`-dispatched `VerifyComparisonReport` (`1.0.0` & `2.0.0`).
-- **Unit 8 (`007cf81`):** Updated `workbench-worker compare` to default to all registered adapters (`go-ingest,js-xdr,rust-xdr`) with optional `--adapters` selection and 3-way synthetic V0/V1/V2, discrepancy, partial-failure, and `NODE_OPTIONS` tests.
-- **Unit 9 (`fd2d115`):** Verified three-way parity on authentic Pubnet ledger `65695102`.
-- **Unit 10 (`0c6c59c`, docs):** Updated `.github/workflows/core-ci.yml` with pinned `dtolnay/rust-toolchain` (`1.97.1`), updated documentation, and ran clean-clone verification.
+- **Workflow:** `Core Engine CI` on `main` (`push` at `39cb8a36f45d53ee0ee7140e479a688a4ed7c0b2`)
+- **Result:** `✓` (passed in `2m50s`)
 
-## 2. Relevant Phase 8 Commit SHAs
+## 3. Phase 9 Architecture Decision (ADR-003) — Accepted, Implementation Not Yet Started
 
-| Commit | Summary |
-|---|---|
-| `e9bd064` | `docs(phase8): accept ADR-002 for Rust XDR adapter and multi-way conformance` |
-| `71c3a83` | `build(rust-adapter): validate Rust 1.97.1 toolchain and pin stellar-xdr 30.0.0` |
-| `0556352` | `feat(rust-adapter): implement protocol v1` |
-| `84e059c` | `feat(rust-adapter): decode LedgerCloseMeta V0/V1/V2 and emit projection v1` |
-| `a4925ae` | `fix(rust-adapter): omit non-schema level field from diagnostics` |
-| `91e36a0` | `feat(adapter): register rust-xdr in production registry` |
-| `06f9905` | `feat(schemas): add comparison-report v2.0.0 schema` |
-| `e870bfc` | `feat(evidence): implement multi-way comparison and v1/v2 verifier` |
-| `007cf81` | `feat(worker): integrate rust-xdr and multi-way comparison` |
-| `fd2d115` | `test(conformance): verify three-way ledger 65695102 parity` |
-| `0c6c59c` | `ci: verify Rust XDR adapter and three-way conformance` |
-| `7dbdf3b` | `test(adapter): use 30s timeout for Node.js cold start under race detector` |
+- **Document:** [`docs/architecture/adr-003-historical-protocol-regression-and-operation-level-conformance.md`](docs/architecture/adr-003-historical-protocol-regression-and-operation-level-conformance.md)
+- **Status:** `Accepted` (independently reviewed and architecturally accepted; progression to Phase 9 Unit 0 is authorized; Phase 9 implementation has not started)
+- **PR #2:** `OPEN` (`https://github.com/LedgerWorkbench/stellar-integrity-workbench/pull/2`, base `main`, head `docs/adr-003-historical-operation-conformance` — documentation PR for the accepted ADR)
+- **Commit History on PR #2:**
+  - `15bde58` — Initial ADR-003 proposal
+  - `7e0de63` — Narrowed scope and strict limits
+  - `f1788e9` — `PROJECT-STATUS.md` update
+  - `df30c5a` — Corrective ADR-003 revision (five review findings addressed)
+  - `edb0e77` — `PROJECT-STATUS.md` update
+  - `7a5a79e` — Final focused ADR-003 corrective pass (fee-bump `has_inner_result`, deterministic 3-step error classification, `MaxOperationProjectionBytes`)
+  - `8cd4a89` — `PROJECT-STATUS.md` update
+  - `151a054` — ADR-003 refinement (cross-SDK decoder error classification fallback & `128 KiB` `ComparisonReportV2` expansion analysis)
+  - `02fb3bf` — `PROJECT-STATUS.md` update
+  - `4cb0f9c` — ADR-003 inner-discriminant classification alignment & removal of unverified expansion estimate
+  - `42e6f3b` — `PROJECT-STATUS.md` update
+  - `ea68f32` — ADR-003 Step 3 reachability alignment with pinned SDK definitions
+  - `1ead0ad` — `PROJECT-STATUS.md` update
+  - `037d295` — ADR-003 separation of Phase 8 defensive validators from normative Phase 9 classification
+  - `988543d` — `PROJECT-STATUS.md` update
+  - `603d6d9` — ADR-003 sequential Stage 1–4 classification procedure (replacing global precedence wording)
+  - `519f681` — `PROJECT-STATUS.md` update
+  - `4d55d29` — ADR-003 cross-SDK decoding-limit consistency (`limits.max_input_bytes`, depth `1500` alignment, documented SDK asymmetries)
+  - `6870855` — `PROJECT-STATUS.md` update
+  - `9b02662` — ADR-003 process-memory boundary correction (`Section 12.3` & `Section 14`)
+  - `86b4b25` — `PROJECT-STATUS.md` update
+  - `69114e8` (`69114e8211d0015ccff77caf4e4a3768f54f119c`) — `docs(adr): mark ADR-003 accepted and update project status`
+- **Outstanding Phase 9 Implementation Obligations:**
+  1. **Unit 1:** Retrieve and directly verify historical XDR fixtures, including targeted feature presence, three-SDK decoding, provenance, integrity, and licensing.
+  2. **Unit 2:** Measure serialized projection and `ComparisonReportV2` sizes, including worst-case eight-adapter mismatch cases, and verify the `1 MiB` report limit.
+- **Step 3 Reachability, Sequential Classification & Decoding Limits (`ea68f32`, `037d295`, `603d6d9`, `4d55d29`, `9b02662`):**
+  1. **Pinned SDK & decoder inspection:** Inspected `internal/adapter/goingest/decoder.go` + `go-stellar-sdk@v0.9.0/xdr/xdr_generated.go`, `adapters/js-xdr-adapter/src/decoder.js` + `@stellar/stellar-sdk@17.4.0/lib/esm/xdr/generated/*.js`, and `adapters/rust-xdr-adapter/src/decoder.rs` + `stellar-xdr-30.0.0/src/generated/*.rs` across `GeneralizedTransactionSet`, `TransactionPhase`, `TxSetComponent`, `TransactionEnvelope`, `OperationBody`, `TransactionResultResult`, and `TransactionMeta`.
+  2. **Step 3 reachability conclusion:** All three pinned SDKs represent the exact same variant sets for all seven inspected unions/enums, all three reject unknown inner discriminants during Step 2 decoding (`invalid_input`), and all represented variants are within `ops-1` scope. Therefore, **no reachable shared `out_of_projection_scope` case exists under the current pinned SDKs**.
+  3. **Phase 8 defensive validators vs normative Phase 9 sequential rule (`Section 12`, `17.1`, `17.2`):** Documented that existing Phase 8 `decode_ledger_meta` validators (`validateGeneralizedTxSet` in Go; `validateDecodedStructure` in JS) return `unsupported_type` on synthetic/inconsistent in-memory structs unreachable from valid wire XDR, whereas Rust's `count_generalized_tx_set` uses exhaustive non-nullable enums (`invalid_input` only). Left Phase 8 decoders untouched and defined an explicit **sequential Stage 1–4 procedure** (Stage 1 outer framing -> Stage 2 full SDK decoding -> Stage 3 structural validation -> Stage 4 projection-scope validation), where an earlier stage terminates classification immediately.
+  4. **Cross-SDK decoding-limit & process-memory boundary (`Section 5`, `11`, `12.3`, `14`, `17`):** Separated protocol/request limits (`limits.max_input_bytes` enforced pre-decode -> `input_too_large`; `limits.max_output_bytes` bounding captured stdout; `limits.timeout_ms` bounding wall-clock execution), SDK decoding limits (Stage 2 `depth` and `len` -> `sdk_decode_failure` / `invalid_input`), and projection output ceilings (`MaxProjectedOperationTxs = 256`, provisional `MaxOperationProjectionBytes = 131072` / `128 KiB` -> `projection_limit_exceeded`). Aligned Phase 9 `rust-xdr` `decode_ledger_operations` depth to `1500` to match Go (`DecodeDefaultMaxDepth = 1500`) and JS (`DEFAULT_MAX_DEPTH = 1500`, without a `maxDepth` option on `fromXdr`), while keeping Phase 8 `decode_ledger_meta` (`depth: 500`) unchanged. Clarified in `Section 12.3` and `Section 14` that `ProcessRunner` and request limits do not establish an OS-level process-memory sandbox, Go's `xdr.SafeUnmarshal` does not pass an explicit `MaxMemoryBytes` budget, JS/Rust lack equivalent SDK-level memory controls, and hard memory ceilings require host/container OS resource controls.
+- **Validation Commands & Outcomes:**
+  - `git diff --staged --check` on `ea68f32`, `037d295`, `603d6d9`, `4d55d29`, `9b02662`, and `69114e8`: passed (`0` errors).
+  - `git diff origin/main -- internal/adapter/goingest/decoder.go adapters/js-xdr-adapter/src/decoder.js adapters/rust-xdr-adapter/src/decoder.rs`: empty (Phase 8 decoders unmodified).
+  - Current-head CI (`69114e8211d0015ccff77caf4e4a3768f54f119c`): `Core Engine CI` run [`46988411543`](https://github.com/LedgerWorkbench/stellar-integrity-workbench/actions/runs/46988411543) (`completed`, `success`).
+  - Previous-head CI (`86b4b257161910db500787d2d750dd37ca8eca28`): `Core Engine CI` run `46986881044` (`completed`, `success`).
+  - `main` CI (`39cb8a36f45d53ee0ee7140e479a688a4ed7c0b2`): passed in `2m50s`.
 
-### Add this verification record
+## 4. Remaining Uncertainties / Open Questions
 
-**Current-head GitHub Actions verification**
-
-- Workflow: Core Engine CI, run #12.
-- Commit: `7dbdf3bdb0bbd9c826652942cd3bc5cc242eaf2c`.
-- Runner: Ubuntu 24.04.
-- Result: SUCCESS.
-- JavaScript adapter checks and tests: passed.
-- Rust formatting, checks, tests and release build: passed.
-- Go module verification, formatting, vet and build: passed.
-- Go unit and integration tests: passed.
-- `go test -race ./... -count=1`: passed.
-- All 13 verification steps completed successfully.
-
-The earlier manual clean-clone attempt's original logs are unavailable. The successful current-head GitHub Actions run provides fresh-checkout verification after the timeout adjustment.
-
-### Phase 8 closure status
-
-Phase 8 implementation and current-head CI verification are complete. The remaining task is governance review and merge approval. Phase 9 must not begin implementation until its architecture decision, ADR-003, has been reviewed and accepted.
-
-## 3. Verification Results
-
-- **Local Unit 8/9 & Rust checks:**
-  - `adapters/rust-xdr-adapter`: `cargo fmt --check`, `cargo check --locked`, `cargo test --locked` (`5/5` passed), `cargo build --release --locked` passed.
-  - `go test ./internal/adapter/... -count=1`: passed.
-  - `go test ./internal/evidence/... -count=1`: passed.
-  - `go test ./cmd/workbench-worker/... -count=1`: passed (`78.030s`).
-- **Clean-clone verification & GitHub Actions CI:** Executed in Unit 10 below.
-
-## 4. Authentic Sample Verification Status (Pubnet Ledger 65695102)
-
-- **Status:** **VERIFIED (`match`, exit code `0`, `0` discrepancies)**
-- **Input Integrity:** `1,653,776` bytes; SHA-256 `0316872e732b0e341f69f92af0c589a1432309b6c4ef19860ee16423f738e9a3` (exact match).
-- **Three-Way Comparison (`workbench-worker compare`, `cmp_28486388ead51cf5422aa0d364a0e9a7`, `schema_version: "2.0.0"`):**
-  - `go-ingest` (`v0.9.0`, `run_cd0f21a54686f6c16f8dac38321d57a5`): `completed`, `pass`, `projection_sha256`: `6bda26f190b207f033a7023de7b79c9b36f4a0e8d21dd6c9ce93c85b33b5cc5c`.
-  - `js-xdr` (`17.4.0`, `run_6f12a890e1ecc0fddf40a1c933686e1f`): `completed`, `pass`, `projection_sha256`: `6bda26f190b207f033a7023de7b79c9b36f4a0e8d21dd6c9ce93c85b33b5cc5c`.
-  - `rust-xdr` (`30.0.0`, `run_6f2d03a688e646b68e376a954f69eada`): `completed`, `pass`, `projection_sha256`: `6bda26f190b207f033a7023de7b79c9b36f4a0e8d21dd6c9ce93c85b33b5cc5c`.
-  - `233` exact field comparisons (`12` header/ledger/tx summary fields + `221` ordered transaction hashes, `hashes_truncated: false`), `0` discrepancies.
+1. Does `MaxOperationProjectionBytes = 131072` (`128 KiB`) keep worst-case 3-way and 8-way `ComparisonReportV2` outputs (including `field_comparisons` and `discrepancies`) within `MaxManifestBytes` (`1 MiB`), or must Phase 9 Unit 2 lower the ceiling?
+2. Which exact historical Pubnet ledger sequences (verified via direct XDR inspection and archive cross-checks) will be selected in Phase 9 Unit 1 for Protocols 13, 18/19, 20, and 23?
 
 ## 5. Remaining Limitations
 
 - Local-only execution; remote manifest/input fetching, remote object storage, and digital signatures are not implemented.
-- Cross-SDK comparison covers `LedgerSemanticProjection` v1 fields only; non-projected raw XDR fields are outside v1 scope.
+- Cross-SDK comparison currently covers `LedgerSemanticProjection` v1 fields only; operation-level conformance is accepted in ADR-003 (`ops-1`) but not yet implemented.
 - `ProcessRunner` provides bounded subprocess isolation, not full OS container, memory cgroup, or network-namespace isolation.
 - Pattern-based sensitive-content detection in `internal/reportsafety` is defense in depth, not exhaustive secret detection.
 - No independent security audit has been performed.
 
-## 6. Exact Next Implementation Task
+## 6. Exact Next Task
 
-- Review and merge Phase 7/8 feature work per repository governance, or proceed to **Phase 9** (expanding `LedgerSemanticProjection` / differential corpus regression cases across additional historical Stellar protocol transitions and operation-level fields).
+Phase 9 Unit 0: Record ADR-003 acceptance and establish the Phase 9 implementation branch from the verified main baseline.
