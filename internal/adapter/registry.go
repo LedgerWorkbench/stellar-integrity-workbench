@@ -29,6 +29,15 @@ const (
 
 	// DefaultJSAdapterVersion is the default version of the built-in js-xdr adapter.
 	DefaultJSAdapterVersion = "0.1.0"
+
+	// AdapterIDRustXDR is the canonical identifier for the built-in Rust XDR adapter.
+	AdapterIDRustXDR = "rust-xdr"
+
+	// PinnedRustSDKVersion is the pinned official stellar-xdr crate version.
+	PinnedRustSDKVersion = "30.0.0"
+
+	// DefaultRustAdapterVersion is the default version of the built-in rust-xdr adapter.
+	DefaultRustAdapterVersion = "0.1.0"
 )
 
 // AdapterSpec defines a trusted, allowlisted adapter entry in the registry.
@@ -90,6 +99,16 @@ type ProductionRegistryConfig struct {
 
 	// JSSDKVersion defaults to PinnedJSSDKVersion if empty.
 	JSSDKVersion string
+
+	// RustXDRBinaryPath is the trusted path to the compiled rust-xdr-adapter executable.
+	// Optional; when set, rust-xdr is registered in the allowlist.
+	RustXDRBinaryPath string
+
+	// RustXDRVersion defaults to DefaultRustAdapterVersion if empty.
+	RustXDRVersion string
+
+	// RustSDKVersion defaults to PinnedRustSDKVersion if empty.
+	RustSDKVersion string
 }
 
 // NewProductionRegistry constructs the production adapter registry containing
@@ -168,6 +187,31 @@ func NewProductionRegistry(cfg ProductionRegistryConfig) (*Registry, error) {
 			BinaryPath:          cleanNodePath,
 			Args:                []string{cleanScriptPath},
 			ScriptRoot:          cleanScriptRoot,
+			Operations:          []string{OperationDecodeLedgerMeta},
+			SupportedAssertions: domain.AllAssertionKinds(),
+		}
+	}
+
+	if strings.TrimSpace(cfg.RustXDRBinaryPath) != "" {
+		cleanRustPath, err := cleanAbsPath(cfg.RustXDRBinaryPath)
+		if err != nil {
+			return nil, fmt.Errorf("%w: failed to resolve rust-xdr binary path %q: %v", ErrAdapterUnavailable, cfg.RustXDRBinaryPath, err)
+		}
+
+		rustVer := strings.TrimSpace(cfg.RustXDRVersion)
+		if rustVer == "" {
+			rustVer = DefaultRustAdapterVersion
+		}
+		rustSDKVer := strings.TrimSpace(cfg.RustSDKVersion)
+		if rustSDKVer == "" {
+			rustSDKVer = PinnedRustSDKVersion
+		}
+
+		adapters[AdapterIDRustXDR] = AdapterSpec{
+			ID:                  AdapterIDRustXDR,
+			Version:             rustVer,
+			SDKVersion:          rustSDKVer,
+			BinaryPath:          cleanRustPath,
 			Operations:          []string{OperationDecodeLedgerMeta},
 			SupportedAssertions: domain.AllAssertionKinds(),
 		}

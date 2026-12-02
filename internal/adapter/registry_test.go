@@ -287,3 +287,29 @@ func TestNewProductionRegistry_WithJSXDR(t *testing.T) {
 		}
 	})
 }
+
+func TestRegistry_RustXDRRegistration(t *testing.T) {
+	dir := t.TempDir()
+	goBin := createDummyExecutable(t, dir, "go-ingest-adapter", 0o755)
+	rustBin := createDummyExecutable(t, dir, "rust-xdr-adapter", 0o755)
+
+	reg, err := NewProductionRegistry(ProductionRegistryConfig{
+		GoIngestBinaryPath: goBin,
+		RustXDRBinaryPath:  rustBin,
+	})
+	if err != nil {
+		t.Fatalf("NewProductionRegistry: %v", err)
+	}
+
+	spec, err := reg.Resolve(RequestTarget{
+		AdapterID:      AdapterIDRustXDR,
+		AdapterVersion: DefaultRustAdapterVersion,
+		SDKVersion:     PinnedRustSDKVersion,
+	}, OperationDecodeLedgerMeta)
+	if err != nil {
+		t.Fatalf("Resolve(rust-xdr) failed: %v", err)
+	}
+	if spec.BinaryPath != rustBin || len(spec.Args) != 0 {
+		t.Fatalf("unexpected rust-xdr spec: %+v", spec)
+	}
+}

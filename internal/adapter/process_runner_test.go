@@ -714,3 +714,61 @@ func TestProcessRunner_RealJSXDRAdapter_ProtocolIntegration(t *testing.T) {
 		t.Fatalf("expected failed/invalid_input for invalid XDR, got %+v", out.Result)
 	}
 }
+
+func TestProcessRunner_RealRustXDRAdapter_ProtocolIntegration(t *testing.T) {
+	rustBin, err := filepath.Abs(filepath.Join("..", "..", "adapters", "rust-xdr-adapter", "target", "release", "rust-xdr-adapter"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(rustBin); err != nil {
+		rustBin, err = filepath.Abs(filepath.Join("..", "..", "adapters", "rust-xdr-adapter", "target", "debug", "rust-xdr-adapter"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := os.Stat(rustBin); err != nil {
+			t.Skipf("rust-xdr-adapter binary not built at %s: %v", rustBin, err)
+		}
+	}
+
+	reg, err := NewProductionRegistry(ProductionRegistryConfig{
+		GoIngestBinaryPath: realGoIngestBinaryPath,
+		RustXDRBinaryPath:  rustBin,
+	})
+	if err != nil {
+		t.Fatalf("NewProductionRegistry: %v", err)
+	}
+	runner, err := NewProcessRunner(ProcessRunnerConfig{Registry: reg})
+	if err != nil {
+		t.Fatalf("NewProcessRunner: %v", err)
+	}
+
+	verified, _, expectedHash := makeVerifiedInput(t, []byte{0x00, 0x00, 0x00, 0x01, 0xde, 0xad, 0xbe, 0xef})
+	out, err := runner.Run(context.Background(), RunParams{
+		RunID:       "run_rust_runner_01",
+		CaseID:      "case_rust_runner_01",
+		Operation:   OperationDecodeLedgerMeta,
+		InputFormat: InputFormatLedgerCloseMeta,
+		Target: RequestTarget{
+			AdapterID:      AdapterIDRustXDR,
+			AdapterVersion: DefaultRustAdapterVersion,
+			SDKVersion:     PinnedRustSDKVersion,
+		},
+		Limits: RequestLimits{
+			TimeoutMs:      10000,
+			MaxInputBytes:  1024 * 1024,
+			MaxOutputBytes: 1024 * 1024,
+		},
+	}, verified)
+	if err != nil {
+		t.Fatalf("expected valid protocol response from rust-xdr-adapter, got error: %v", err)
+	}
+	if out.Result.AdapterID != AdapterIDRustXDR || out.Result.SDKVersion != PinnedRustSDKVersion {
+		t.Fatalf("unexpected identity: %+v", out.Result)
+	}
+	if out.Result.Input.SHA256 != expectedHash {
+		t.Fatalf("input hash mismatch: got %q, want %q", out.Result.Input.SHA256, expectedHash)
+	}
+	if out.Result.Execution.Status != ExecutionStatusFailed || out.Result.Decode.Status != DecodeStatusInvalidInput {
+		t.Fatalf("expected failed/invalid_input for invalid XDR, got %+v", out.Result)
+	}
+}
