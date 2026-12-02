@@ -1,10 +1,11 @@
 # Project Status: Stellar Integrity Workbench
 
 **Repository:** `LedgerWorkbench/stellar-integrity-workbench`
-**Active Feature Branch:** `feat/phase8-rust-xdr-conformance`
-**Main Baseline:** `0bb24baf9954e4c96a8b04b13187a791e699063d` (unchanged)
+**Active Feature Branch:** `feat/phase9-operation-conformance`
+**Main Baseline (Phase 8 Merged):** `39cb8a36f45d53ee0ee7140e479a688a4ed7c0b2`
 **Phase 6 Baseline (`feat/core-engine-foundation`):** `620d8f3c0a627f693060d97a523cc27575ef5c6a` (unchanged)
 **Phase 7 Baseline (`feat/js-adapter-conformance`):** `41d59c8d497de65ef502a98fd34c2d4c65c9c628` (unchanged)
+**Phase 8 Baseline (`feat/phase8-rust-xdr-conformance`):** merged to `main` at `39cb8a36f45d53ee0ee7140e479a688a4ed7c0b2`
 
 ## 1. Completed Phases and Implementation Units
 
@@ -91,4 +92,8 @@ Phase 8 implementation and current-head CI verification are complete. The remain
 
 ## 6. Exact Next Implementation Task
 
-- Review and merge Phase 7/8 feature work per repository governance, or proceed to **Phase 9** (expanding `LedgerSemanticProjection` / differential corpus regression cases across additional historical Stellar protocol transitions and operation-level fields).
+- **Phase 9 Unit 0 (Completed):** ADR-003 acceptance confirmed on PR #2 (`docs/adr-003-historical-operation-conformance`, `69114e8` / `7496f13`, `Core Engine CI` run `46989282228` `success`, PR #2 `open` awaiting merge); `feat/phase9-operation-conformance` established from verified `main` baseline `39cb8a36f45d53ee0ee7140e479a688a4ed7c0b2`.
+- **Outstanding Empirical Obligations:**
+  1. **Unit 1:** Historical XDR fixture inventory, retrieval, direct feature verification, three-SDK decoding, provenance, integrity, and licensing.
+  2. **Unit 2:** `OperationSemanticProjection` (`ops-1`) contract, exhaustive canonical enum mappings, schema, request-schema extension, and serialized projection / `ComparisonReportV2` size measurements (including worst-case 8-adapter mismatch cases against the `1 MiB` report limit).
+- **Exact Next Task:** **Phase 9 Unit 1 — Historical fixture inventory, retrieval and direct XDR feature verification.** (Wait for authorization before executing Unit 1.)
