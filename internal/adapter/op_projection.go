@@ -20,8 +20,10 @@ const (
 	MaxProjectedOperationTxs = 32
 
 	// MaxProjectedOperationsTotal bounds total op_result_codes entries across all
-	// tx_processing entries in ops-1 to guarantee 8-way mismatch reports fit in 1 MiB.
-	MaxProjectedOperationsTotal = 256
+	// tx_processing entries in ops-1. Empirically calibrated to 200 so that even
+	// with all 27 op_type_counts, 32 txs, and 8-way worst-case disagreements,
+	// ComparisonReportV2 remains under evidence.MaxManifestBytes (1 MiB).
+	MaxProjectedOperationsTotal = 200
 
 	// MaxOperationProjectionBytes is the per-projection byte ceiling (24 KiB),
 	// empirically calibrated in Phase 9 Unit 2 alongside MaxProjectedOperationTxs
@@ -94,15 +96,31 @@ func ParseOperationSemanticProjection(raw []byte) (*OperationSemanticProjection,
 		return nil, err
 	}
 
-	if err := ValidateOperationSemanticProjection(&proj); err != nil {
+	if err := validateOperationProjectionStructure(&proj); err != nil {
 		return nil, err
 	}
 	return &proj, nil
 }
 
 // ValidateOperationSemanticProjection validates all semantic invariants of ops-1,
-// including fee-bump InnerResultPair rules, canonical enums, and resource ceilings.
+// including fee-bump InnerResultPair rules, canonical enums, and resource ceilings
+// (including the canonical serialized byte limit MaxOperationProjectionBytes).
 func ValidateOperationSemanticProjection(p *OperationSemanticProjection) error {
+	if err := validateOperationProjectionStructure(p); err != nil {
+		return err
+	}
+	b, err := json.Marshal(p)
+	if err != nil {
+		return fmt.Errorf("%w: marshal operation semantic_projection: %v", ErrInvalidResult, err)
+	}
+	if len(b) > MaxOperationProjectionBytes {
+		return fmt.Errorf("%w: canonical operation semantic_projection size %d exceeds MaxOperationProjectionBytes (%d)",
+			ErrInvalidResult, len(b), MaxOperationProjectionBytes)
+	}
+	return nil
+}
+
+func validateOperationProjectionStructure(p *OperationSemanticProjection) error {
 	if p == nil {
 		return fmt.Errorf("%w: operation semantic_projection is nil", ErrInvalidResult)
 	}
@@ -223,13 +241,22 @@ func isValidOpResultEntry(s string) bool {
 	return ok
 }
 
-// CanonicalOperationProjectionJSON serializes OperationSemanticProjection as
-// deterministic compact JSON with sorted map keys.
+// CanonicalOperationProjectionJSON validates and serializes OperationSemanticProjection
+// as deterministic compact JSON with sorted map keys, enforcing MaxOperationProjectionBytes
+// in a single serialization pass without silent truncation.
 func CanonicalOperationProjectionJSON(p *OperationSemanticProjection) ([]byte, error) {
-	if err := ValidateOperationSemanticProjection(p); err != nil {
+	if err := validateOperationProjectionStructure(p); err != nil {
 		return nil, err
 	}
-	return json.Marshal(p)
+	b, err := json.Marshal(p)
+	if err != nil {
+		return nil, fmt.Errorf("%w: marshal operation semantic_projection: %v", ErrInvalidResult, err)
+	}
+	if len(b) > MaxOperationProjectionBytes {
+		return nil, fmt.Errorf("%w: canonical operation semantic_projection size %d exceeds MaxOperationProjectionBytes (%d)",
+			ErrInvalidResult, len(b), MaxOperationProjectionBytes)
+	}
+	return b, nil
 }
 
 // CanonicalOperationProjectionHash returns the SHA-256 hex digest of

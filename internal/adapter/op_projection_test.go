@@ -209,6 +209,29 @@ func TestOperationProjectionContractAndFeeBumpRules(t *testing.T) {
 		t.Fatal("expected error when tx_processing exceeds MaxProjectedOperationTxs")
 	}
 
+	// Exceeding MaxProjectedOperationsTotal (200) must fail in both Validate and CanonicalJSON
+	tooManyOps := validSampleOpProjection()
+	tooManyOps.TxProcessing = make([]adapter.OperationTxProcessingEntry, 3)
+	for i := range tooManyOps.TxProcessing {
+		codes := make([]string, 67) // 3 * 67 = 201 > 200
+		for j := range codes {
+			codes[j] = "opINNER:PAYMENT_RESULT:0"
+		}
+		tooManyOps.TxProcessing[i] = adapter.OperationTxProcessingEntry{
+			TxHash:        strings.Repeat("5", 64),
+			TxResultCode:  "txSUCCESS",
+			TxMetaVersion: 4,
+			OpMetaCount:   67,
+			OpResultCodes: codes,
+		}
+	}
+	if err := adapter.ValidateOperationSemanticProjection(tooManyOps); err == nil {
+		t.Fatal("expected error when total op_result_codes exceeds MaxProjectedOperationsTotal")
+	}
+	if _, err := adapter.CanonicalOperationProjectionJSON(tooManyOps); err == nil {
+		t.Fatal("expected CanonicalOperationProjectionJSON error when total op_result_codes exceeds MaxProjectedOperationsTotal")
+	}
+
 	// Unknown JSON field rejected
 	if _, err := adapter.ParseOperationSemanticProjection([]byte(`{"projection_version":"ops-1","extra":1}`)); err == nil {
 		t.Fatal("expected error for unknown JSON field")

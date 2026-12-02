@@ -28,23 +28,25 @@ Derived directly from `github.com/stellar/go-stellar-sdk@v0.9.0` (`xdr/xdr_gener
 
 ## 3. Empirical Resource Budget Measurements & Calibrated Ceilings
 
-Measured in `internal/evidence/op_budget_test.go` (`TestOperationBudgetMeasurements`) using `json.Marshal` for `ops-1` and `json.MarshalIndent` for `ComparisonReportV2`:
+Measured in `internal/evidence/op_budget_test.go` (`TestOperationBudgetMeasurements`) using `CanonicalOperationProjectionJSON` (`json.Marshal` + `MaxOperationProjectionBytes` check) and `buildFaithfulOpsComparisonReportV2` (`json.MarshalIndent` + trailing `\n` + `evidence.DecodeAndValidateComparisonReportV2` against `schemas/comparison-report-v2.schema.json`, covering **all** `ops-1` leaves: top-level, `ledger`, `tx_set_summary`, all `27` `op_type_counts`, all `6` `tx_processing[i]` fields, and all `op_result_codes[j]`):
 
-| Scenario | Txs | Ops | Projection (B) | Adapters | Compared Leaves | Discrepancies | `ComparisonReportV2` (B) | `<= 1 MiB` (`1,048,576` B)? |
+> **Methodology Note:** Because production `CompareProjectionsMulti` currently accepts `LedgerSemanticProjection` v1 (Unit 6 will add `ops-1` comparison integration), `buildFaithfulOpsComparisonReportV2` uses a faithful `ops-1` comparison fixture with production `DisagreementGroup`, `Detail`, `json.MarshalIndent`, `\n`, and `DecodeAndValidateComparisonReportV2` schema validation.
+
+| Scenario | Txs | Ops | Projection (B) | Adapters | Compared Leaves | Discrepancies | `ComparisonReportV2` (B) | Schema Valid & `<= 1 MiB`? |
 |---|---|---|---|---|---|---|---|---|
-| `1_small_1tx_1op` | `1` | `1` | `766` | — | — | — | — | — |
-| `2_typical_10tx_2op` | `10` | `20` | `3,253` | — | — | — | — | — |
-| `8_3way_match_256tx_10op` | `256` | `2560` | `125,967` | `3` | `4,097` | `0` | `1,020,328` | `true` |
-| `9_8way_match_256tx_10op` | `256` | `2560` | `125,967` | `8` | `4,097` | `0` | `1,727,580` | **`false`** |
-| `10_8way_mismatch_256tx_10op` | `256` | `2560` | `128,527` | `8` | `4,097` | `4,097` | `7,681,336` | **`false`** |
-| `11_8way_mismatch_128tx_4op` | `128` | `512` | `42,894` | `8` | `1,281` | `1,281` | `2,312,308` | **`false`** |
-| `12_8way_mismatch_64tx_4op` | `64` | `256` | `21,708` | `8` | `641` | `641` | `1,158,508` | **`false`** |
-| `13_8way_mismatch_32tx_4op` | `32` | `128` | `11,116` | `8` | `321` | `321` | `582,028` | `true` |
-| `14_8way_mismatch_32tx_8op_256` | `32` | `256` | `14,700` | `8` | `449` | `449` | `836,116` | **`true`** |
+| `1_small_valid_1tx_1op` | `1` | `1` | `766` | — | — | — | — | — |
+| `2_typical_valid_10tx_2op` | `10` | `20` | `3,253` | — | — | — | — | — |
+| `3_max_tx_count_32tx_1op` | `32` | `32` | `8,395` | — | — | — | — | — |
+| `4_max_total_ops_20tx_10op_200` | `20` | `200` | `10,324` | — | — | — | — | — |
+| `5_longest_enum_20tx_10op_long` | `20` | `200` | `16,224` | — | — | — | — | — |
+| `6_all_27_op_types_32tx_6op_192` | `32` | `192` | `19,444` | — | — | — | — | — |
+| `7_3way_match_max_32tx_192ops` | `32` | `192` | `19,444` | `3` | `424` | `0` | `121,898` | `true` |
+| `8_8way_match_max_32tx_192ops` | `32` | `192` | `19,444` | `8` | `424` | `0` | `221,796` | `true` |
+| `9_8way_mismatch_max_32tx_192ops` | `32` | `192` | `19,444` | `8` | `424` | `386` | `897,938` | `true` |
+| `10_8way_mismatch_20tx_200ops` | `20` | `200` | `16,840` | `8` | `360` | `334` | `804,342` | `true` |
 
-- **Cause of `128 KiB` / `256`-tx overflow:** `ComparisonReportV2` repeats every compared leaf value across all `N` adapters inside `field_comparisons` and again inside `discrepancies` (`groups` + `detail`) using `json.MarshalIndent`.
-- **Calibrated Unit 2 Ceilings (enforced without silent truncation):**
+- **Why `MaxProjectedOperationsTotal` was lowered from `256` to `200`:** When all `27` `op_type_counts` keys, `32` txs, `256` ops, and full `CompareProjectionsMulti` `Detail` strings were included under 8-way worst-case mismatch (`450` diffs), the report measured `1,074,646` B (`26,070` B over `1,048,576` B = `1 MiB`). Lowering `MaxProjectedOperationsTotal` to `200` brings worst-case 8-way mismatch reports down to `897,938` B (`> 150 KiB` headroom below `1 MiB`).
+- **Final Calibrated Unit 2 Ceilings (enforced without silent truncation):**
   - `MaxProjectedOperationTxs = 32` (`tx_processing` `maxItems: 32`)
-  - `MaxProjectedOperationsTotal = 256` (total `op_result_codes` across `tx_processing`)
-  - `MaxOperationProjectionBytes = 24576` (`24 KiB`)
-  With these bounds, worst-case 8-way mismatch reports (`449`–`458` leaves) measure `836,116` B, leaving `> 200 KiB` headroom below `evidence.MaxManifestBytes` (`1,048,576` B = `1 MiB`).
+  - `MaxProjectedOperationsTotal = 200` (total `op_result_codes` across `tx_processing`)
+  - `MaxOperationProjectionBytes = 24576` (`24 KiB`, enforced in both `ParseOperationSemanticProjection`, `ValidateOperationSemanticProjection`, and `CanonicalOperationProjectionJSON`)
