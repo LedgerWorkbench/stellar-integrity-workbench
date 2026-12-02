@@ -205,8 +205,8 @@ func (r *ProcessRunner) Run(ctx context.Context, params RunParams, verified *loc
 	runCtx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 
-	// Build command directly from registry binary path (never via shell, no args).
-	cmd := exec.CommandContext(runCtx, spec.BinaryPath)
+	// Build command directly from registry binary path and fixed trusted args (never via shell).
+	cmd := exec.CommandContext(runCtx, spec.BinaryPath, spec.Args...)
 	cmd.Dir = runDir
 	cmd.Env = minimalEnvironment()
 	cmd.Stdin = bytes.NewReader(reqBytes)

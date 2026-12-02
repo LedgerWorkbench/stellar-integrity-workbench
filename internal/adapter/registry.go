@@ -5,7 +5,10 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"sort"
 	"strings"
+
+	"github.com/LedgerWorkbench/stellar-integrity-workbench/internal/domain"
 )
 
 const (
@@ -17,17 +20,29 @@ const (
 
 	// DefaultGoAdapterVersion is the default version string when built without -ldflags.
 	DefaultGoAdapterVersion = "dev"
+
+	// AdapterIDJSXDR is the canonical identifier for the built-in JavaScript XDR adapter.
+	AdapterIDJSXDR = "js-xdr"
+
+	// PinnedJSSDKVersion is the pinned official @stellar/stellar-sdk version.
+	PinnedJSSDKVersion = "17.4.0"
+
+	// DefaultJSAdapterVersion is the default version of the built-in js-xdr adapter.
+	DefaultJSAdapterVersion = "0.1.0"
 )
 
 // AdapterSpec defines a trusted, allowlisted adapter entry in the registry.
-// Executable paths and versions come exclusively from trusted configuration,
-// never from a request or corpus manifest.
+// Executable paths, fixed arguments, script roots, and versions come exclusively
+// from trusted configuration, never from a request or corpus manifest.
 type AdapterSpec struct {
-	ID         string
-	Version    string
-	SDKVersion string
-	BinaryPath string
-	Operations []string
+	ID                  string
+	Version             string
+	SDKVersion          string
+	BinaryPath          string
+	Args                []string
+	ScriptRoot          string
+	Operations          []string
+	SupportedAssertions []domain.AssertionKind
 }
 
 // SupportsOperation reports whether the adapter supports the given protocol operation.
@@ -57,24 +72,38 @@ type ProductionRegistryConfig struct {
 
 	// GoSDKVersion is the pinned SDK version (defaults to PinnedGoSDKVersion if empty).
 	GoSDKVersion string
+
+	// NodeBinaryPath is the trusted path to the Node.js runtime executable for js-xdr.
+	// Optional for Go-only configurations; required when JSXDRScriptPath is set.
+	NodeBinaryPath string
+
+	// JSXDRScriptPath is the trusted path to adapters/js-xdr-adapter/src/index.js.
+	// When set alongside NodeBinaryPath, js-xdr is registered in the allowlist.
+	JSXDRScriptPath string
+
+	// JSXDRScriptRoot is the trusted root directory of the js-xdr-adapter package.
+	// Defaults to the parent directory of JSXDRScriptPath's src/ directory if empty.
+	JSXDRScriptRoot string
+
+	// JSXDRVersion defaults to DefaultJSAdapterVersion if empty.
+	JSXDRVersion string
+
+	// JSSDKVersion defaults to PinnedJSSDKVersion if empty.
+	JSSDKVersion string
 }
 
 // NewProductionRegistry constructs the production adapter registry containing
-// exactly one allowed adapter: go-ingest.
+// only the built-in project-owned adapters (go-ingest, and optionally js-xdr when configured).
 //
-// No test adapters or arbitrary user-supplied executables are ever registered here.
+// No test adapters, plugins, or arbitrary user-supplied executables are ever registered here.
 func NewProductionRegistry(cfg ProductionRegistryConfig) (*Registry, error) {
 	if strings.TrimSpace(cfg.GoIngestBinaryPath) == "" {
 		return nil, fmt.Errorf("%w: go-ingest binary path must not be empty", ErrAdapterUnavailable)
 	}
 
-	cleanPath := filepath.Clean(cfg.GoIngestBinaryPath)
-	if !filepath.IsAbs(cleanPath) {
-		absPath, err := filepath.Abs(cleanPath)
-		if err != nil {
-			return nil, fmt.Errorf("%w: failed to resolve binary path %q: %v", ErrAdapterUnavailable, cfg.GoIngestBinaryPath, err)
-		}
-		cleanPath = absPath
+	cleanGoPath, err := cleanAbsPath(cfg.GoIngestBinaryPath)
+	if err != nil {
+		return nil, fmt.Errorf("%w: failed to resolve go-ingest binary path %q: %v", ErrAdapterUnavailable, cfg.GoIngestBinaryPath, err)
 	}
 
 	adapterVersion := strings.TrimSpace(cfg.GoIngestVersion)
@@ -87,19 +116,72 @@ func NewProductionRegistry(cfg ProductionRegistryConfig) (*Registry, error) {
 		sdkVersion = PinnedGoSDKVersion
 	}
 
-	spec := AdapterSpec{
-		ID:         AdapterIDGoIngest,
-		Version:    adapterVersion,
-		SDKVersion: sdkVersion,
-		BinaryPath: cleanPath,
-		Operations: []string{OperationDecodeLedgerMeta},
+	adapters := map[string]AdapterSpec{
+		AdapterIDGoIngest: {
+			ID:                  AdapterIDGoIngest,
+			Version:             adapterVersion,
+			SDKVersion:          sdkVersion,
+			BinaryPath:          cleanGoPath,
+			Operations:          []string{OperationDecodeLedgerMeta},
+			SupportedAssertions: domain.AllAssertionKinds(),
+		},
 	}
 
-	return &Registry{
-		adapters: map[string]AdapterSpec{
-			AdapterIDGoIngest: spec,
-		},
-	}, nil
+	hasNode := strings.TrimSpace(cfg.NodeBinaryPath) != ""
+	hasScript := strings.TrimSpace(cfg.JSXDRScriptPath) != ""
+	if hasNode != hasScript {
+		return nil, fmt.Errorf("%w: both NodeBinaryPath and JSXDRScriptPath must be provided to register js-xdr", ErrAdapterUnavailable)
+	}
+
+	if hasNode && hasScript {
+		cleanNodePath, err := cleanAbsPath(cfg.NodeBinaryPath)
+		if err != nil {
+			return nil, fmt.Errorf("%w: failed to resolve node binary path %q: %v", ErrAdapterUnavailable, cfg.NodeBinaryPath, err)
+		}
+		cleanScriptPath, err := cleanAbsPath(cfg.JSXDRScriptPath)
+		if err != nil {
+			return nil, fmt.Errorf("%w: failed to resolve js-xdr script path %q: %v", ErrAdapterUnavailable, cfg.JSXDRScriptPath, err)
+		}
+
+		scriptRoot := strings.TrimSpace(cfg.JSXDRScriptRoot)
+		if scriptRoot == "" {
+			scriptRoot = filepath.Dir(filepath.Dir(cleanScriptPath))
+		}
+		cleanScriptRoot, err := cleanAbsPath(scriptRoot)
+		if err != nil {
+			return nil, fmt.Errorf("%w: failed to resolve js-xdr script root %q: %v", ErrAdapterUnavailable, scriptRoot, err)
+		}
+
+		jsVer := strings.TrimSpace(cfg.JSXDRVersion)
+		if jsVer == "" {
+			jsVer = DefaultJSAdapterVersion
+		}
+		jsSDKVer := strings.TrimSpace(cfg.JSSDKVersion)
+		if jsSDKVer == "" {
+			jsSDKVer = PinnedJSSDKVersion
+		}
+
+		adapters[AdapterIDJSXDR] = AdapterSpec{
+			ID:                  AdapterIDJSXDR,
+			Version:             jsVer,
+			SDKVersion:          jsSDKVer,
+			BinaryPath:          cleanNodePath,
+			Args:                []string{cleanScriptPath},
+			ScriptRoot:          cleanScriptRoot,
+			Operations:          []string{OperationDecodeLedgerMeta},
+			SupportedAssertions: domain.AllAssertionKinds(),
+		}
+	}
+
+	return &Registry{adapters: adapters}, nil
+}
+
+func cleanAbsPath(p string) (string, error) {
+	clean := filepath.Clean(strings.TrimSpace(p))
+	if !filepath.IsAbs(clean) {
+		return filepath.Abs(clean)
+	}
+	return clean, nil
 }
 
 // ListIDs returns the sorted list of registered adapter IDs.
@@ -111,20 +193,44 @@ func (r *Registry) ListIDs() []string {
 	for id := range r.adapters {
 		ids = append(ids, id)
 	}
+	sort.Strings(ids)
 	return ids
+}
+
+// Lookup returns a defensive copy of the AdapterSpec for adapterID.
+func (r *Registry) Lookup(adapterID string) (AdapterSpec, error) {
+	if r == nil {
+		return AdapterSpec{}, fmt.Errorf("%w: registry is nil", ErrAdapterUnavailable)
+	}
+	spec, ok := r.adapters[adapterID]
+	if !ok {
+		return AdapterSpec{}, fmt.Errorf("%w: adapter %q is not in the allowlisted registry", ErrAdapterUnavailable, adapterID)
+	}
+	if len(spec.Args) > 0 {
+		argsCopy := make([]string, len(spec.Args))
+		copy(argsCopy, spec.Args)
+		spec.Args = argsCopy
+	}
+	if len(spec.Operations) > 0 {
+		opsCopy := make([]string, len(spec.Operations))
+		copy(opsCopy, spec.Operations)
+		spec.Operations = opsCopy
+	}
+	if len(spec.SupportedAssertions) > 0 {
+		assertCopy := make([]domain.AssertionKind, len(spec.SupportedAssertions))
+		copy(assertCopy, spec.SupportedAssertions)
+		spec.SupportedAssertions = assertCopy
+	}
+	return spec, nil
 }
 
 // Resolve looks up an adapter by target identity, verifies version and SDK
 // compatibility, checks operation support, and verifies that the resolved
-// binary exists and is an executable regular file.
+// binary (and any fixed script argument) exists and is valid.
 func (r *Registry) Resolve(target RequestTarget, operation string) (AdapterSpec, error) {
-	if r == nil {
-		return AdapterSpec{}, fmt.Errorf("%w: registry is nil", ErrAdapterUnavailable)
-	}
-
-	spec, ok := r.adapters[target.AdapterID]
-	if !ok {
-		return AdapterSpec{}, fmt.Errorf("%w: adapter %q is not in the allowlisted registry", ErrAdapterUnavailable, target.AdapterID)
+	spec, err := r.Lookup(target.AdapterID)
+	if err != nil {
+		return AdapterSpec{}, err
 	}
 
 	if target.AdapterVersion != spec.Version {
@@ -144,6 +250,15 @@ func (r *Registry) Resolve(target RequestTarget, operation string) (AdapterSpec,
 
 	if err := verifyExecutableFile(spec.BinaryPath); err != nil {
 		return AdapterSpec{}, err
+	}
+
+	if spec.ScriptRoot != "" {
+		if len(spec.Args) != 1 {
+			return AdapterSpec{}, fmt.Errorf("%w: script adapter %q requires exactly 1 fixed script argument", ErrAdapterUnavailable, spec.ID)
+		}
+		if err := verifyScriptFile(spec.Args[0], spec.ScriptRoot); err != nil {
+			return AdapterSpec{}, err
+		}
 	}
 
 	return spec, nil
@@ -170,5 +285,37 @@ func verifyExecutableFile(path string) error {
 		}
 	}
 
+	return nil
+}
+
+// verifyScriptFile ensures scriptPath is an existing regular file strictly inside
+// scriptRoot after resolving symlinks, preventing path injection or symlink escape.
+func verifyScriptFile(scriptPath, scriptRoot string) error {
+	resolvedRoot, err := filepath.EvalSymlinks(scriptRoot)
+	if err != nil {
+		return fmt.Errorf("%w: failed to resolve script root %q: %v", ErrAdapterUnavailable, scriptRoot, err)
+	}
+	rootInfo, err := os.Stat(resolvedRoot)
+	if err != nil || !rootInfo.IsDir() {
+		return fmt.Errorf("%w: script root %q is not a valid directory", ErrAdapterUnavailable, scriptRoot)
+	}
+
+	resolvedScript, err := filepath.EvalSymlinks(scriptPath)
+	if err != nil {
+		return fmt.Errorf("%w: failed to resolve adapter script %q: %v", ErrAdapterUnavailable, scriptPath, err)
+	}
+
+	rel, err := filepath.Rel(resolvedRoot, resolvedScript)
+	if err != nil || rel == "." || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) || filepath.IsAbs(rel) {
+		return fmt.Errorf("%w: adapter script %q escapes approved root %q", ErrAdapterUnavailable, scriptPath, scriptRoot)
+	}
+
+	info, err := os.Stat(resolvedScript)
+	if err != nil {
+		return fmt.Errorf("%w: failed to stat adapter script %q: %v", ErrAdapterUnavailable, scriptPath, err)
+	}
+	if !info.Mode().IsRegular() {
+		return fmt.Errorf("%w: adapter script %q is not a regular file", ErrAdapterUnavailable, scriptPath)
+	}
 	return nil
 }

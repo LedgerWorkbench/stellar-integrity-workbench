@@ -654,3 +654,63 @@ func TestProcessRunner_RealGoIngestAdapter_ProtocolIntegration(t *testing.T) {
 		t.Errorf("mutating StdoutCopy() affected internal buffer: got %q, want %q", raw2[0], origByte)
 	}
 }
+
+func TestProcessRunner_RealJSXDRAdapter_ProtocolIntegration(t *testing.T) {
+	nodeBin, err := exec.LookPath("node")
+	if err != nil {
+		t.Skip("node binary not installed in PATH")
+	}
+	scriptPath, err := filepath.Abs(filepath.Join("..", "..", "adapters", "js-xdr-adapter", "src", "index.js"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(scriptPath); err != nil {
+		t.Skipf("js-xdr-adapter not present at %s: %v", scriptPath, err)
+	}
+
+	// Ensure NODE_OPTIONS in parent environment is NOT inherited by the child Node process.
+	t.Setenv("NODE_OPTIONS", "--require=/nonexistent/malicious.js")
+
+	reg, err := NewProductionRegistry(ProductionRegistryConfig{
+		GoIngestBinaryPath: realGoIngestBinaryPath,
+		NodeBinaryPath:     nodeBin,
+		JSXDRScriptPath:    scriptPath,
+	})
+	if err != nil {
+		t.Fatalf("NewProductionRegistry: %v", err)
+	}
+	runner, err := NewProcessRunner(ProcessRunnerConfig{Registry: reg})
+	if err != nil {
+		t.Fatalf("NewProcessRunner: %v", err)
+	}
+
+	verified, _, expectedHash := makeVerifiedInput(t, []byte{0x00, 0x00, 0x00, 0x01, 0xde, 0xad, 0xbe, 0xef})
+	out, err := runner.Run(context.Background(), RunParams{
+		RunID:       "run_js_runner_01",
+		CaseID:      "case_js_runner_01",
+		Operation:   OperationDecodeLedgerMeta,
+		InputFormat: InputFormatLedgerCloseMeta,
+		Target: RequestTarget{
+			AdapterID:      AdapterIDJSXDR,
+			AdapterVersion: DefaultJSAdapterVersion,
+			SDKVersion:     PinnedJSSDKVersion,
+		},
+		Limits: RequestLimits{
+			TimeoutMs:      10000,
+			MaxInputBytes:  1024 * 1024,
+			MaxOutputBytes: 1024 * 1024,
+		},
+	}, verified)
+	if err != nil {
+		t.Fatalf("expected valid protocol response from js-xdr-adapter, got error: %v", err)
+	}
+	if out.Result.AdapterID != AdapterIDJSXDR || out.Result.SDKVersion != PinnedJSSDKVersion {
+		t.Fatalf("unexpected identity: %+v", out.Result)
+	}
+	if out.Result.Input.SHA256 != expectedHash {
+		t.Fatalf("input hash mismatch: got %q, want %q", out.Result.Input.SHA256, expectedHash)
+	}
+	if out.Result.Execution.Status != ExecutionStatusFailed || out.Result.Decode.Status != DecodeStatusInvalidInput {
+		t.Fatalf("expected failed/invalid_input for invalid XDR, got %+v", out.Result)
+	}
+}

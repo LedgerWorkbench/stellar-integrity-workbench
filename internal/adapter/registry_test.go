@@ -206,3 +206,84 @@ func TestRegistry_Resolve_MissingOrInvalidBinary(t *testing.T) {
 		})
 	}
 }
+
+func TestNewProductionRegistry_WithJSXDR(t *testing.T) {
+	dir := t.TempDir()
+	goBin := createDummyExecutable(t, dir, "go-ingest-adapter", 0o755)
+	nodeBin := createDummyExecutable(t, dir, "node", 0o755)
+
+	pkgDir := filepath.Join(dir, "js-xdr-adapter")
+	srcDir := filepath.Join(pkgDir, "src")
+	if err := os.MkdirAll(srcDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	entry := filepath.Join(srcDir, "index.js")
+	if err := os.WriteFile(entry, []byte("console.log('{}');\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	reg, err := NewProductionRegistry(ProductionRegistryConfig{
+		GoIngestBinaryPath: goBin,
+		NodeBinaryPath:     nodeBin,
+		JSXDRScriptPath:    entry,
+		JSXDRScriptRoot:    pkgDir,
+	})
+	if err != nil {
+		t.Fatalf("NewProductionRegistry failed: %v", err)
+	}
+
+	ids := reg.ListIDs()
+	if len(ids) != 2 || ids[0] != AdapterIDGoIngest || ids[1] != AdapterIDJSXDR {
+		t.Fatalf("expected [go-ingest js-xdr], got %v", ids)
+	}
+
+	spec, err := reg.Resolve(RequestTarget{
+		AdapterID:      AdapterIDJSXDR,
+		AdapterVersion: DefaultJSAdapterVersion,
+		SDKVersion:     PinnedJSSDKVersion,
+	}, OperationDecodeLedgerMeta)
+	if err != nil {
+		t.Fatalf("Resolve(js-xdr) failed: %v", err)
+	}
+	if spec.BinaryPath != nodeBin || len(spec.Args) != 1 || spec.Args[0] != entry {
+		t.Fatalf("unexpected js-xdr spec: %+v", spec)
+	}
+
+	t.Run("rejects_script_escaping_root_via_symlink", func(t *testing.T) {
+		outside := filepath.Join(dir, "outside.js")
+		if err := os.WriteFile(outside, []byte("evil"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		escapeLink := filepath.Join(srcDir, "escape.js")
+		if err := os.Symlink(outside, escapeLink); err != nil {
+			t.Fatal(err)
+		}
+		badReg, err := NewProductionRegistry(ProductionRegistryConfig{
+			GoIngestBinaryPath: goBin,
+			NodeBinaryPath:     nodeBin,
+			JSXDRScriptPath:    escapeLink,
+			JSXDRScriptRoot:    pkgDir,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, err = badReg.Resolve(RequestTarget{
+			AdapterID:      AdapterIDJSXDR,
+			AdapterVersion: DefaultJSAdapterVersion,
+			SDKVersion:     PinnedJSSDKVersion,
+		}, OperationDecodeLedgerMeta)
+		if !errors.Is(err, ErrAdapterUnavailable) {
+			t.Fatalf("expected ErrAdapterUnavailable for symlink escape, got %v", err)
+		}
+	})
+
+	t.Run("rejects_partial_js_config", func(t *testing.T) {
+		_, err := NewProductionRegistry(ProductionRegistryConfig{
+			GoIngestBinaryPath: goBin,
+			NodeBinaryPath:     nodeBin,
+		})
+		if !errors.Is(err, ErrAdapterUnavailable) {
+			t.Fatalf("expected ErrAdapterUnavailable for partial js-xdr config, got %v", err)
+		}
+	})
+}
