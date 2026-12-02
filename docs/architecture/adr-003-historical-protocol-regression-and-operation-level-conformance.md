@@ -4,7 +4,7 @@
 Historical Protocol Regression Corpus and Bounded Operation-Level Cross-SDK Conformance
 
 ## 2. Status
-**Proposed** (final corrective revision; awaiting independent architectural review — Phase 9 implementation is not yet authorized)
+**Accepted** (independently reviewed and architecturally accepted; progression to Phase 9 Unit 0 is authorized — Phase 9 implementation has not yet started)
 
 ## 3. Date
 2026-12-02

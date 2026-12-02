@@ -15,11 +15,11 @@
 - **Workflow:** `Core Engine CI` on `main` (`push` at `39cb8a36f45d53ee0ee7140e479a688a4ed7c0b2`)
 - **Result:** `✓` (passed in `2m50s`)
 
-## 3. Phase 9 Architecture Proposal (ADR-003) — Not Yet Started
+## 3. Phase 9 Architecture Decision (ADR-003) — Accepted, Implementation Not Yet Started
 
 - **Document:** [`docs/architecture/adr-003-historical-protocol-regression-and-operation-level-conformance.md`](docs/architecture/adr-003-historical-protocol-regression-and-operation-level-conformance.md)
-- **Status:** `Proposed` (awaiting independent architectural review; Phase 9 implementation has not started)
-- **PR #2:** `OPEN` (`https://github.com/LedgerWorkbench/stellar-integrity-workbench/pull/2`, base `main`, head `docs/adr-003-historical-operation-conformance`)
+- **Status:** `Accepted` (independently reviewed and architecturally accepted; progression to Phase 9 Unit 0 is authorized; Phase 9 implementation has not started)
+- **PR #2:** `OPEN` (`https://github.com/LedgerWorkbench/stellar-integrity-workbench/pull/2`, base `main`, head `docs/adr-003-historical-operation-conformance` — documentation PR for the accepted ADR)
 - **Commit History on PR #2:**
   - `15bde58` — Initial ADR-003 proposal
   - `7e0de63` — Narrowed scope and strict limits
@@ -41,6 +41,10 @@
   - `4d55d29` — ADR-003 cross-SDK decoding-limit consistency (`limits.max_input_bytes`, depth `1500` alignment, documented SDK asymmetries)
   - `6870855` — `PROJECT-STATUS.md` update
   - `9b02662` — ADR-003 process-memory boundary correction (`Section 12.3` & `Section 14`)
+  - `86b4b25` — `PROJECT-STATUS.md` update
+- **Outstanding Phase 9 Implementation Obligations:**
+  1. **Unit 1:** Retrieve and directly verify historical XDR fixtures, including targeted feature presence, three-SDK decoding, provenance, integrity, and licensing.
+  2. **Unit 2:** Measure serialized projection and `ComparisonReportV2` sizes, including worst-case eight-adapter mismatch cases, and verify the `1 MiB` report limit.
 - **Step 3 Reachability, Sequential Classification & Decoding Limits (`ea68f32`, `037d295`, `603d6d9`, `4d55d29`, `9b02662`):**
   1. **Pinned SDK & decoder inspection:** Inspected `internal/adapter/goingest/decoder.go` + `go-stellar-sdk@v0.9.0/xdr/xdr_generated.go`, `adapters/js-xdr-adapter/src/decoder.js` + `@stellar/stellar-sdk@17.4.0/lib/esm/xdr/generated/*.js`, and `adapters/rust-xdr-adapter/src/decoder.rs` + `stellar-xdr-30.0.0/src/generated/*.rs` across `GeneralizedTransactionSet`, `TransactionPhase`, `TxSetComponent`, `TransactionEnvelope`, `OperationBody`, `TransactionResultResult`, and `TransactionMeta`.
   2. **Step 3 reachability conclusion:** All three pinned SDKs represent the exact same variant sets for all seven inspected unions/enums, all three reject unknown inner discriminants during Step 2 decoding (`invalid_input`), and all represented variants are within `ops-1` scope. Therefore, **no reachable shared `out_of_projection_scope` case exists under the current pinned SDKs**.
@@ -49,7 +53,7 @@
 - **Validation Commands & Outcomes:**
   - `git diff --staged --check` on `ea68f32`, `037d295`, `603d6d9`, `4d55d29`, and `9b02662`: passed (`0` errors).
   - `git diff origin/main -- internal/adapter/goingest/decoder.go adapters/js-xdr-adapter/src/decoder.js adapters/rust-xdr-adapter/src/decoder.rs`: empty (Phase 8 decoders unmodified).
-  - CI status: `Core Engine CI` run `46949876800` on `docs/adr-003-historical-operation-conformance` passed at `519f68181626dcef826ee032eac3c3c639e5576b`; CI for the latest branch head is triggered upon push (`main` CI at `39cb8a36f45d53ee0ee7140e479a688a4ed7c0b2` passed in `2m50s`).
+  - CI status: `Core Engine CI` run `46986881044` on `docs/adr-003-historical-operation-conformance` at `86b4b257161910db500787d2d750dd37ca8eca28` (`completed`, `success`); `main` CI at `39cb8a36f45d53ee0ee7140e479a688a4ed7c0b2` passed in `2m50s`.
 
 ## 4. Remaining Uncertainties / Open Questions
 
@@ -59,11 +63,11 @@
 ## 5. Remaining Limitations
 
 - Local-only execution; remote manifest/input fetching, remote object storage, and digital signatures are not implemented.
-- Cross-SDK comparison currently covers `LedgerSemanticProjection` v1 fields only; operation-level conformance is proposed in ADR-003 but not yet implemented.
+- Cross-SDK comparison currently covers `LedgerSemanticProjection` v1 fields only; operation-level conformance is accepted in ADR-003 (`ops-1`) but not yet implemented.
 - `ProcessRunner` provides bounded subprocess isolation, not full OS container, memory cgroup, or network-namespace isolation.
 - Pattern-based sensitive-content detection in `internal/reportsafety` is defense in depth, not exhaustive secret detection.
 - No independent security audit has been performed.
 
 ## 6. Exact Next Task
 
-Independent architectural review of revised **ADR-003** (PR #2). Do not merge PR #2 or begin Phase 9 implementation until ADR-003 is explicitly accepted.
+Phase 9 Unit 0: Record ADR-003 acceptance and establish the Phase 9 implementation branch from the verified main baseline.
