@@ -26,18 +26,20 @@
   - `f1788e9` — `PROJECT-STATUS.md` update
   - `df30c5a` — Corrective ADR-003 revision (five review findings addressed)
   - `edb0e77` — `PROJECT-STATUS.md` update
-  - `7a5a79e` — Final focused ADR-003 corrective pass (fee-bump `has_inner_result`, deterministic 3-step error classification, concrete `MaxOperationProjectionBytes = 131072` / `128 KiB` ceiling)
-- **Three Final Corrections Applied in `7a5a79e`:**
-  1. Replaced `is_fee_bump` with `has_inner_result` (`true` iff `InnerResultPair` is present) so outer pre-execution failures (`void` arm) never falsely assert a non-fee-bump envelope.
-  2. Specified a deterministic 3-step cross-SDK error classification procedure (`sdk_decode_failure` > `unknown_discriminant` > `out_of_projection_scope`) limiting raw wire inspection to the top-level 4-byte discriminant with conservative fallback on inner decode failures.
-  3. Resolved `MaxOperationProjectionBytes = 131072` (`128 KiB`) alongside `MaxProjectedOperationTxs = 256` from the repository's actual `MaxManifestBytes` (`1 MiB`) artifact and comparison-report bounds.
+  - `7a5a79e` — Final focused ADR-003 corrective pass (fee-bump `has_inner_result`, deterministic 3-step error classification, `MaxOperationProjectionBytes`)
+  - `8cd4a89` — `PROJECT-STATUS.md` update
+  - `151a054` — ADR-003 refinement (cross-SDK decoder error classification fallback & `128 KiB` `ComparisonReportV2` expansion analysis)
+- **Two Corrections Applied in `151a054`:**
+  1. **Deterministic cross-SDK error classification (`Section 12` & `17.2`):** Verified `internal/adapter/goingest/decoder.go`, `adapters/js-xdr-adapter/src/decoder.js`, and `adapters/rust-xdr-adapter/src/decoder.rs`; defined conservative common fallback to `sdk_decode_failure` (`invalid_input`) for Step 2 SDK decode failures (including unknown inner discriminants not reliably exposed without exception parsing) while reserving `unknown_discriminant` for Step 1 outer discriminants `{0, 1, 2}` and Step 3 decoded structs, and `out_of_projection_scope` for SDK-recognized values excluded from `ops-1`.
+  2. **Projection budget & `ComparisonReportV2` expansion (`Section 11`, `17.1`, `17.2`, `18`):** Clarified `MaxOperationProjectionBytes = 131072` (`128 KiB`) is a proposed per-projection ceiling; documented 10x–25x `ComparisonReportV2` expansion across `field_comparisons` and `discrepancies` (`json.MarshalIndent` across 3–8 adapters) vs `MaxManifestBytes` (`1 MiB`); made worst-case serialized-size measurement and enforcement mandatory in Phase 9 Unit 2.
 - **Validation Commands & Outcomes:**
-  - `git diff --staged --check` on `7a5a79e`: passed (`0` errors).
-  - Structural & path validation on ADR-003 (`213` lines): passed (all 7 code/doc paths verified present).
+  - `git diff --staged --check` on `151a054`: passed (`0` errors).
+  - ADR-003 structural & path validation (`219` lines): passed (all 6 inspected code paths verified present).
 
 ## 4. Remaining Uncertainties / Open Questions
 
-- Which exact historical Pubnet ledger sequences (verified via direct XDR inspection and archive cross-checks) will be selected in Phase 9 Unit 1 for Protocols 13, 18/19, 20, and 23?
+1. Does `MaxOperationProjectionBytes = 131072` (`128 KiB`) keep worst-case 3-way and 8-way `ComparisonReportV2` outputs (including `field_comparisons` and `discrepancies`) within `MaxManifestBytes` (`1 MiB`), or must Phase 9 Unit 2 lower the ceiling?
+2. Which exact historical Pubnet ledger sequences (verified via direct XDR inspection and archive cross-checks) will be selected in Phase 9 Unit 1 for Protocols 13, 18/19, 20, and 23?
 
 ## 5. Remaining Limitations
 
