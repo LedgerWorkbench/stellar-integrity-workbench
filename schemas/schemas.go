@@ -39,3 +39,9 @@ var ComparisonReportSchemaJSON []byte
 //
 //go:embed comparison-report-v2.schema.json
 var ComparisonReportV2SchemaJSON []byte
+
+// OperationSemanticProjectionSchemaJSON contains the canonical JSON Schema (Draft 2020-12)
+// for bounded operation-level semantic projection validation (ops-1).
+//
+//go:embed operation-semantic-projection.schema.json
+var OperationSemanticProjectionSchemaJSON []byte

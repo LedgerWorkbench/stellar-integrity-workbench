@@ -37,7 +37,7 @@
     "operation": {
       "type": "string",
       "description": "The operation the adapter should perform.",
-      "enum": ["decode_ledger_meta"]
+      "enum": ["decode_ledger_meta", "decode_ledger_operations"]
     },
     "input_path": {
       "type": "string",

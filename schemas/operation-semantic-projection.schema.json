@@ -1,0 +1,231 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/LedgerWorkbench/stellar-integrity-workbench/schemas/operation-semantic-projection.schema.json",
+  "title": "OperationSemanticProjection",
+  "description": "Bounded operation-level cross-SDK semantic projection (ops-1) computed directly from LedgerCloseMeta without network_passphrase.",
+  "type": "object",
+  "required": [
+    "projection_version",
+    "xdr_type",
+    "outer_variant",
+    "ledger",
+    "tx_set_summary",
+    "tx_processing"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "projection_version": {
+      "type": "string",
+      "const": "ops-1"
+    },
+    "xdr_type": {
+      "type": "string",
+      "const": "LedgerCloseMeta"
+    },
+    "outer_variant": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 2
+    },
+    "ledger": {
+      "type": "object",
+      "required": [
+        "sequence",
+        "protocol_version",
+        "close_time_unix",
+        "ledger_hash",
+        "previous_ledger_hash"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "sequence": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 4294967295
+        },
+        "protocol_version": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295
+        },
+        "close_time_unix": {
+          "type": "integer"
+        },
+        "ledger_hash": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "previous_ledger_hash": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      }
+    },
+    "tx_set_summary": {
+      "type": "object",
+      "required": [
+        "envelope_count",
+        "envelope_type_counts",
+        "op_type_counts",
+        "muxed_source_count"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "envelope_count": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295
+        },
+        "envelope_type_counts": {
+          "type": "object",
+          "required": ["tx_v0", "tx", "fee_bump"],
+          "additionalProperties": false,
+          "properties": {
+            "tx_v0": { "type": "integer", "minimum": 0, "maximum": 4294967295 },
+            "tx": { "type": "integer", "minimum": 0, "maximum": 4294967295 },
+            "fee_bump": { "type": "integer", "minimum": 0, "maximum": 4294967295 }
+          }
+        },
+        "op_type_counts": {
+          "type": "object",
+          "propertyNames": {
+            "enum": [
+              "CREATE_ACCOUNT",
+              "PAYMENT",
+              "PATH_PAYMENT_STRICT_RECEIVE",
+              "MANAGE_SELL_OFFER",
+              "CREATE_PASSIVE_SELL_OFFER",
+              "SET_OPTIONS",
+              "CHANGE_TRUST",
+              "ALLOW_TRUST",
+              "ACCOUNT_MERGE",
+              "INFLATION",
+              "MANAGE_DATA",
+              "BUMP_SEQUENCE",
+              "MANAGE_BUY_OFFER",
+              "PATH_PAYMENT_STRICT_SEND",
+              "CREATE_CLAIMABLE_BALANCE",
+              "CLAIM_CLAIMABLE_BALANCE",
+              "BEGIN_SPONSORING_FUTURE_RESERVES",
+              "END_SPONSORING_FUTURE_RESERVES",
+              "REVOKE_SPONSORSHIP",
+              "CLAWBACK",
+              "CLAWBACK_CLAIMABLE_BALANCE",
+              "SET_TRUST_LINE_FLAGS",
+              "LIQUIDITY_POOL_DEPOSIT",
+              "LIQUIDITY_POOL_WITHDRAW",
+              "INVOKE_HOST_FUNCTION",
+              "EXTEND_FOOTPRINT_TTL",
+              "RESTORE_FOOTPRINT"
+            ]
+          },
+          "additionalProperties": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 4294967295
+          }
+        },
+        "muxed_source_count": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295
+        }
+      }
+    },
+    "tx_processing": {
+      "type": "array",
+      "maxItems": 32,
+      "items": {
+        "type": "object",
+        "required": [
+          "tx_hash",
+          "tx_result_code",
+          "has_inner_result",
+          "inner_tx_result_code",
+          "tx_meta_version",
+          "op_meta_count",
+          "op_result_codes"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "tx_hash": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "tx_result_code": {
+            "type": "string",
+            "enum": [
+              "txFEE_BUMP_INNER_SUCCESS",
+              "txSUCCESS",
+              "txFAILED",
+              "txTOO_EARLY",
+              "txTOO_LATE",
+              "txMISSING_OPERATION",
+              "txBAD_SEQ",
+              "txBAD_AUTH",
+              "txINSUFFICIENT_BALANCE",
+              "txNO_ACCOUNT",
+              "txINSUFFICIENT_FEE",
+              "txBAD_AUTH_EXTRA",
+              "txINTERNAL_ERROR",
+              "txNOT_SUPPORTED",
+              "txFEE_BUMP_INNER_FAILED",
+              "txBAD_SPONSORSHIP",
+              "txBAD_MIN_SEQ_AGE_OR_GAP",
+              "txMALFORMED",
+              "txSOROBAN_INVALID",
+              "txFROZEN_KEY_ACCESSED"
+            ]
+          },
+          "has_inner_result": {
+            "type": "boolean"
+          },
+          "inner_tx_result_code": {
+            "type": ["string", "null"],
+            "enum": [
+              null,
+              "txFEE_BUMP_INNER_SUCCESS",
+              "txSUCCESS",
+              "txFAILED",
+              "txTOO_EARLY",
+              "txTOO_LATE",
+              "txMISSING_OPERATION",
+              "txBAD_SEQ",
+              "txBAD_AUTH",
+              "txINSUFFICIENT_BALANCE",
+              "txNO_ACCOUNT",
+              "txINSUFFICIENT_FEE",
+              "txBAD_AUTH_EXTRA",
+              "txINTERNAL_ERROR",
+              "txNOT_SUPPORTED",
+              "txFEE_BUMP_INNER_FAILED",
+              "txBAD_SPONSORSHIP",
+              "txBAD_MIN_SEQ_AGE_OR_GAP",
+              "txMALFORMED",
+              "txSOROBAN_INVALID",
+              "txFROZEN_KEY_ACCESSED"
+            ]
+          },
+          "tx_meta_version": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 4
+          },
+          "op_meta_count": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 4294967295
+          },
+          "op_result_codes": {
+            "type": "array",
+            "maxItems": 100,
+            "items": {
+              "type": "string",
+              "pattern": "^(opBAD_AUTH|opNO_ACCOUNT|opNOT_SUPPORTED|opTOO_MANY_SUBENTRIES|opEXCEEDED_WORK_LIMIT|opTOO_MANY_SPONSORING|opINNER:(CREATE_ACCOUNT_RESULT|PAYMENT_RESULT|PATH_PAYMENT_STRICT_RECEIVE_RESULT|MANAGE_SELL_OFFER_RESULT|CREATE_PASSIVE_SELL_OFFER_RESULT|SET_OPTIONS_RESULT|CHANGE_TRUST_RESULT|ALLOW_TRUST_RESULT|ACCOUNT_MERGE_RESULT|INFLATION_RESULT|MANAGE_DATA_RESULT|BUMP_SEQUENCE_RESULT|MANAGE_BUY_OFFER_RESULT|PATH_PAYMENT_STRICT_SEND_RESULT|CREATE_CLAIMABLE_BALANCE_RESULT|CLAIM_CLAIMABLE_BALANCE_RESULT|BEGIN_SPONSORING_FUTURE_RESERVES_RESULT|END_SPONSORING_FUTURE_RESERVES_RESULT|REVOKE_SPONSORSHIP_RESULT|CLAWBACK_RESULT|CLAWBACK_CLAIMABLE_BALANCE_RESULT|SET_TRUST_LINE_FLAGS_RESULT|LIQUIDITY_POOL_DEPOSIT_RESULT|LIQUIDITY_POOL_WITHDRAW_RESULT|INVOKE_HOST_FUNCTION_RESULT|EXTEND_FOOTPRINT_TTL_RESULT|RESTORE_FOOTPRINT_RESULT):-?[0-9]+)$"
+            }
+          }
+        }
+      }
+    }
+  }
+}
