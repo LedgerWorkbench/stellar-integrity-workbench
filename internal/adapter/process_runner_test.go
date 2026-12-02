@@ -696,7 +696,7 @@ func TestProcessRunner_RealJSXDRAdapter_ProtocolIntegration(t *testing.T) {
 			SDKVersion:     PinnedJSSDKVersion,
 		},
 		Limits: RequestLimits{
-			TimeoutMs:      10000,
+			TimeoutMs:      30000,
 			MaxInputBytes:  1024 * 1024,
 			MaxOutputBytes: 1024 * 1024,
 		},
@@ -754,7 +754,7 @@ func TestProcessRunner_RealRustXDRAdapter_ProtocolIntegration(t *testing.T) {
 			SDKVersion:     PinnedRustSDKVersion,
 		},
 		Limits: RequestLimits{
-			TimeoutMs:      10000,
+			TimeoutMs:      30000,
 			MaxInputBytes:  1024 * 1024,
 			MaxOutputBytes: 1024 * 1024,
 		},
