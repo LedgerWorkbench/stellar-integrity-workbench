@@ -127,28 +127,33 @@ Comparisons using `OperationSemanticProjection` detect **projected-field disagre
 - **Repository limit hierarchy (verified in codebase):**
   - `ProcessRunner` `DefaultMaxOutputBytes`: `10 MiB` (`10,485,760` bytes) for adapter stdout (`internal/adapter/process_runner.go`).
   - `evidence.MaxManifestBytes`: `1 MiB` (`1,048,576` bytes) — `evidence.VerifyBundle` bounds `manifest.json` **and every artifact file** (`semantic-projection.json`, `adapter-stdout.json`, `assertions.json`) to `MaxManifestBytes` (`internal/evidence/verify.go`), and `evidence.VerifyComparisonReport` bounds `<comparison_id>.json` to `MaxManifestBytes` (`internal/evidence/compare_v2.go`).
-- **Concrete `MaxOperationProjectionBytes` decision:** Set **`MaxOperationProjectionBytes = 131072` (`128 KiB`)** alongside **`MaxProjectedOperationTxs = 256`**.
-  - *Rationale:* A `128 KiB` ceiling guarantees `semantic-projection.json` and `adapter-stdout.json` stay well under `VerifyBundle`'s `1 MiB` artifact bound (leaving ~`896 KiB` for Protocol v1 envelope/diagnostics) and ensures a 3-way `ComparisonReportV2` (which repeats projected field values across all 3 adapters in `field_comparisons`) stays well below `VerifyComparisonReport`'s `1 MiB` bound.
+- **Proposed per-projection ceiling & expansion analysis:**
+  - Propose **`MaxOperationProjectionBytes = 131072` (`128 KiB`)** as a **per-projection implementation ceiling** alongside **`MaxProjectedOperationTxs = 256`**.
+  - *Why `128 KiB` cannot yet be claimed safe for all worst-case reports without Phase 9 Unit 2 measurement:* `WriteComparisonReportV2` serializes with `json.MarshalIndent` and repeats every compared leaf value across all participating adapters (`3` default, up to `MaxComparisonAdapters = 8`) inside `field_comparisons` (`{path, status, values}`) and again inside `discrepancies` (`{path, values, groups, detail}`) whenever adapters disagree, plus `runs[]`, `input`, and metadata overhead. Because each short leaf string (e.g., `"PAYMENT_SUCCESS"`, ~18 B) expands roughly 10x–25x in indented `ComparisonReportV2` JSON when repeated across 3–8 adapters and discrepancies, a dense `128 KiB` projection with many short operation-result leaves and widespread mismatches could exceed `MaxManifestBytes` (`1 MiB`).
+  - *Mandatory Phase 9 Unit 2 measurement:* Representative and worst-case serialized-size measurements across `OperationSemanticProjection` (`ops-1`) and `ComparisonReportV2` (3-way and 8-way, match and mismatch) are **mandatory in Phase 9 Unit 2**. If worst-case report expansion exceeds `MaxManifestBytes` (`1 MiB`), Phase 9 Unit 2 must lower `MaxOperationProjectionBytes` (or `MaxProjectedOperationTxs`) before adapter implementation proceeds.
 - **No silent per-transaction operation truncation:** For every included transaction, `op_result_codes[]` **must** preserve the transaction's complete operation result-code list (subject to the Stellar protocol's maximum operations per transaction, `100`).
 - **Explicit incomplete / limit-exceeded outcome:** If a ledger exceeds `MaxProjectedOperationTxs` (`256`) or the serialized `OperationSemanticProjection` exceeds `MaxOperationProjectionBytes` (`131,072` bytes), the adapter **must not** emit partial `op_result_codes[]` or silently truncate and report success. Instead, it must return `semantic_projection: null` with a structured `projection_limit_exceeded` diagnostic, causing the worker/comparison to report `inconclusive` or `failed` — **never** `match` or `pass` based on partial data.
 
 ## 12. Deterministic Error Semantics and Classification Procedure
-All three adapters (`go-ingest`, `js-xdr`, `rust-xdr`) must implement the following deterministic classification procedure so identical inputs produce identical error categories across Go, JavaScript, and Rust without relying on SDK-specific exception strings or unsafe ad hoc XDR parsers:
+Inspection of the three pinned decoders (`internal/adapter/goingest/decoder.go` with `go-stellar-sdk v0.9.0`, `adapters/js-xdr-adapter/src/decoder.js` with `@stellar/stellar-sdk@17.4.0`, and `adapters/rust-xdr-adapter/src/decoder.rs` with `stellar-xdr = "=30.0.0"`) shows that all three SDKs perform full structural XDR decoding (`xdr.SafeUnmarshal`, `xdr.LedgerCloseMeta.fromXdr`, `LedgerCloseMeta::from_xdr`) and reject malformed XDR, truncated payloads, trailing bytes, **and** unknown inner union/enum discriminants inside that single decode call without exposing a uniform, exception-independent inner-discriminant error type.
 
-1. **Step 1 — Top-level framing & 4-byte outer discriminant check:**
-   - Raw wire-level discriminant inspection is permitted **only** at the top-level 4-byte `LedgerCloseMeta` union discriminant (and on already-decoded SDK structs).
+To guarantee identical input bytes and identical pinned protocol definitions produce **identical** classifications across Go, JavaScript, and Rust — without relying on SDK exception text or writing an unsafe custom XDR parser — all three adapters must follow this exact 3-step procedure:
+
+1. **Step 1 — Outer `LedgerCloseMeta` framing & 4-byte discriminant check (before full SDK decode):**
+   - Raw wire-level discriminant inspection is permitted **only** at the top-level 4-byte `LedgerCloseMeta` union discriminant (and on already-decoded SDK structs in Step 3).
    - If `len(input) < 4`: classify as **`sdk_decode_failure`** (`decode.status: "invalid_input"`, exit `3`, diagnostic `truncated_xdr_discriminant`).
    - Read the 4-byte big-endian signed `int32` outer discriminant. The known `LedgerCloseMeta` outer discriminants for the pinned SDKs are `{0, 1, 2}`.
    - If the outer discriminant is outside `{0, 1, 2}`: classify as **`unknown_discriminant`** (`decode.status: "unsupported_type"`, exit `3`, diagnostic `unknown_discriminant`).
-2. **Step 2 — Full structural XDR decoding by the pinned SDK:**
+2. **Step 2 — Full structural XDR decoding by the pinned SDK (conservative fallback):**
    - Invoke the pinned SDK's strict decoder (`xdr.SafeUnmarshal` in Go, `xdr.LedgerCloseMeta.fromXdr` in JS, `LedgerCloseMeta::from_xdr(..., Limits { depth: 500, len })` in Rust).
-   - If full decoding fails (truncated body after discriminant, trailing XDR bytes, malformed enclosing structure, depth/length limit exceeded, or an inner decode failure where the pinned SDK does not expose an unambiguous decoded discriminant): classify conservatively and deterministically as **`sdk_decode_failure`** (`decode.status: "invalid_input"`, exit `3`, diagnostic `xdr_decode_failed`).
-3. **Step 3 — Post-decode inner discriminant and scope validation:**
-   - Inspect the decoded struct's union/enum discriminants (`GeneralizedTransactionSet.V`, `TransactionPhase.V`, `TransactionEnvelope.Type`, `Operation.Body.Type`, `TransactionResultResult.Code`, `TransactionMeta.V`).
-   - If a decoded discriminant is outside the pinned SDK's known enum/union set: classify as **`unknown_discriminant`** (`decode.status: "unsupported_type"`, exit `3`, diagnostic `unknown_discriminant`).
-   - If a decoded discriminant is **valid and recognized by the pinned SDK**, but intentionally excluded from `ops-1`'s declared scope (e.g., a valid future `TransactionMetaV5` or `LedgerCloseMetaV3` in a newer SDK): classify as **`out_of_projection_scope`** (`decode.status: "unsupported_type"`, exit `3`, diagnostic `out_of_projection_scope`).
+   - If full decoding fails for **any** reason (truncated body after the 4-byte outer discriminant, trailing XDR bytes, malformed enclosing structure, depth/length limit exceeded, **or** an unknown inner union/enum discriminant rejected inside the SDK decoder): classify conservatively and deterministically across all three adapters as **`sdk_decode_failure`** (`decode.status: "invalid_input"`, exit `3`, diagnostic `xdr_decode_failed`).
+   - *Rationale:* Because the pinned SDKs do not uniformly distinguish an unknown inner discriminant from malformed XDR without parsing exception strings or bypassing full XDR validation, this conservative common fallback ensures identical classification across Go, JS, and Rust.
+3. **Step 3 — Post-decode inner discriminant and projection-scope validation (only when Step 2 succeeds):**
+   - Inspect the already-decoded SDK struct's union/enum discriminants (`GeneralizedTransactionSet.V`, `TransactionPhase.V`, `TransactionEnvelope.Type`, `Operation.Body.Type`, `TransactionResultResult.Code`, `TransactionMeta.V`).
+   - If a permissive SDK returns an integer discriminant outside the pinned XDR definition's known enum/union set: classify as **`unknown_discriminant`** (`decode.status: "unsupported_type"`, exit `3`, diagnostic `unknown_discriminant`).
+   - If a decoded discriminant **is valid and recognized by the pinned SDK**, but is intentionally excluded from `ops-1`'s declared projection scope (e.g., a valid future `TransactionMetaV5` or `LedgerCloseMetaV3` in a newer SDK): classify as **`out_of_projection_scope`** (`decode.status: "unsupported_type"`, exit `3`, diagnostic `out_of_projection_scope`).
 4. **Conflict & comparison precedence:**
-   - Precedence order is **`sdk_decode_failure` > `unknown_discriminant` > `out_of_projection_scope`**. A truncated or malformed enclosing structure always yields `sdk_decode_failure` even if a nested field is suspect.
+   - Precedence is **`sdk_decode_failure` > `unknown_discriminant` > `out_of_projection_scope`** (with Step 1 outer discriminant check running only on `len >= 4` before Step 2). Any malformed enclosing structure always yields `sdk_decode_failure`.
    - Multi-way comparison reports `status: "failed"` whenever any required adapter returns `execution.status != "completed"` or `decode.status != "success"`. Only when all required adapters return `decode.status: "success"` and valid projections do differing fields produce `status: "mismatch"` (**projected-field disagreement**).
 
 ## 13. Historical Fixture Provenance Requirements
@@ -185,8 +190,8 @@ AWS Public Blockchain archives are a **candidate upstream source**, not a pre-ve
 ADR-003 may move from **Proposed** to **Accepted** when independent architectural review confirms:
 1. Bounded scope (`Option D`), `ops-1` opt-in versioning (`Option 3`), and explicit limitations are sufficiently defined.
 2. Fee-bump `InnerResultPair` handling (`has_inner_result`, `inner_tx_result_code`, `op_result_codes[]`, and `op_meta_count` independence) does not infer missing envelope data across the passphrase-free boundary.
-3. Deterministic 3-step error classification procedure and precedence (`sdk_decode_failure` > `unknown_discriminant` > `out_of_projection_scope`) are implementable consistently across Go, JS, and Rust.
-4. `MaxOperationProjectionBytes = 131072` (`128 KiB`), `MaxProjectedOperationTxs = 256`, complete per-transaction `op_result_codes[]`, and explicit incomplete-result behavior are defined and consistent with `MaxManifestBytes` (`1 MiB`).
+3. Deterministic 3-step error classification procedure (`sdk_decode_failure` > `unknown_discriminant` > `out_of_projection_scope`, with conservative fallback on inner decode failures) is implementable consistently across Go, JS, and Rust.
+4. Proposed per-projection ceiling (`MaxOperationProjectionBytes = 131072` / `128 KiB`), `MaxProjectedOperationTxs = 256`, complete per-transaction `op_result_codes[]`, explicit incomplete-result behavior, and mandatory Phase 9 Unit 2 `ComparisonReportV2` size-expansion measurement are defined.
 5. Six-dimension historical fixture provenance methodology and Phase 9 candidate units are testable without requiring Phase 9 implementation evidence upfront.
 
 ### 17.2 Phase 9 Implementation Completion Criteria (Post-Implementation Gate)
@@ -195,12 +200,13 @@ Phase 9 is complete only after implementation produces:
 2. Direct XDR inspection and explicit assertions proving each targeted historical feature is present.
 3. Evidence that all three pinned SDKs decode every selected fixture.
 4. A versioned, exhaustive canonical enum mapping table with cross-SDK tests across Go, JS, and Rust.
-5. Passing tests for output limits (`MaxOperationProjectionBytes = 128 KiB`, `MaxProjectedOperationTxs = 256`, complete `op_result_codes[]` per tx) and incomplete-result behavior.
-6. Passing cross-SDK tests for all required error-classification boundaries: valid known discriminants, unknown union discriminants, unknown enum discriminants, truncated input before discriminant, truncated input after discriminant, malformed enclosing structures, valid recognized out-of-scope values, and ambiguous/conflicting failure conditions.
+5. Representative and worst-case serialized-size measurements for `OperationSemanticProjection` (`ops-1`) and `ComparisonReportV2`, plus passing tests proving the final report remains within `MaxManifestBytes` (`1 MiB`), oversized/incomplete projections fail safely, and silent truncation of `op_result_codes[]` or partial `match`/`pass` is prevented.
+6. Passing cross-SDK tests verifying identical classification across Go, JavaScript, and Rust for: known outer and inner discriminants, unknown outer and inner discriminants (including conservative fallback when SDKs cannot reliably expose an inner discriminant), truncation before discriminant, truncation after discriminant, malformed enclosing structures, recognized but out-of-projection-scope values, and ambiguous/conflicting failure conditions.
 7. Passing regression tests proving existing v1 evidence bundles and v1.0.0/v2.0.0 comparison reports remain verifiable unchanged.
 
 ## 18. Open Questions
-- Which exact historical Pubnet ledger sequences (verified via direct XDR inspection and archive cross-checks) will be selected in Phase 9 Unit 1 for Protocols 13, 18/19, 20, and 23?
+1. Does `MaxOperationProjectionBytes = 131072` (`128 KiB`) keep worst-case 3-way and 8-way `ComparisonReportV2` outputs (including `field_comparisons` and `discrepancies`) within `MaxManifestBytes` (`1 MiB`), or must Phase 9 Unit 2 lower the ceiling?
+2. Which exact historical Pubnet ledger sequences (verified via direct XDR inspection and archive cross-checks) will be selected in Phase 9 Unit 1 for Protocols 13, 18/19, 20, and 23?
 
 ## 19. References
 - `PROJECT-STATUS.md`
