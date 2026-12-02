@@ -27,3 +27,9 @@ var AdapterResultSchemaJSON []byte
 //
 //go:embed evidence-bundle.schema.json
 var EvidenceBundleSchemaJSON []byte
+
+// ComparisonReportSchemaJSON contains the canonical JSON Schema (Draft 2020-12)
+// for cross-SDK comparison report validation (schema version 1.0.0).
+//
+//go:embed comparison-report.schema.json
+var ComparisonReportSchemaJSON []byte

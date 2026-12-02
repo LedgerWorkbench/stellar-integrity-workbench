@@ -26,13 +26,14 @@ var adapterSchemaInitOnce sync.Once
 // BuildInput supplies all trusted inputs required to build and persist an
 // immutable evidence bundle for a terminal replay run.
 type BuildInput struct {
-	Case          *domain.Case
-	Run           *domain.Run
-	VerifiedInput *localfile.VerifiedInput
-	AdapterTarget adapter.RequestTarget
-	AdapterOutput *adapter.RunOutput
-	Assertions    []domain.AssertionResult
-	Worker        WorkerMetadata
+	Case                    *domain.Case
+	Run                     *domain.Run
+	VerifiedInput           *localfile.VerifiedInput
+	AdapterTarget           adapter.RequestTarget
+	AdapterOutput           *adapter.RunOutput
+	Assertions              []domain.AssertionResult
+	SupportedAssertionKinds []domain.AssertionKind
+	Worker                  WorkerMetadata
 }
 
 // WriteResult describes the persisted and verified evidence bundle.
@@ -354,10 +355,14 @@ func recalculateAndVerifyCompletedAssertions(input BuildInput, decodedResult *ad
 			ErrInvalidBundleInput, len(input.Assertions), len(input.Case.Expectations))
 	}
 
-	// Fail closed for unknown adapter IDs until a persistent capability registry is implemented.
-	if input.AdapterTarget.AdapterID != adapter.AdapterIDGoIngest {
-		return fmt.Errorf("%w: unsupported adapter ID %q for Unit 7 assertion recalculation",
-			ErrInvalidBundleInput, input.AdapterTarget.AdapterID)
+	supportedKinds := input.SupportedAssertionKinds
+	if len(supportedKinds) == 0 {
+		if input.AdapterTarget.AdapterID == adapter.AdapterIDGoIngest {
+			supportedKinds = assertion.GoIngestSupportedKinds()
+		} else {
+			return fmt.Errorf("%w: adapter %q requires explicit SupportedAssertionKinds from trusted registry",
+				ErrInvalidBundleInput, input.AdapterTarget.AdapterID)
+		}
 	}
 
 	var proj *domain.SemanticProjection
@@ -381,7 +386,7 @@ func recalculateAndVerifyCompletedAssertions(input BuildInput, decodedResult *ad
 	eval, err := assertion.Evaluate(input.Case.Expectations, assertion.EvaluationInput{
 		Projection:          proj,
 		VerifiedInputSHA256: input.VerifiedInput.SHA256(),
-		SupportedKinds:      assertion.GoIngestSupportedKinds(),
+		SupportedKinds:      supportedKinds,
 		EvidenceRefs:        evidenceRefs,
 	})
 	if err != nil {
