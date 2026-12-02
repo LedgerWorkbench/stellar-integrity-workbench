@@ -33,14 +33,16 @@
   - `4cb0f9c` — ADR-003 inner-discriminant classification alignment & removal of unverified expansion estimate
   - `42e6f3b` — `PROJECT-STATUS.md` update
   - `ea68f32` — ADR-003 Step 3 reachability alignment with pinned SDK definitions
-- **Step 3 Reachability & Classification Correction (`ea68f32`):**
+  - `1ead0ad` — `PROJECT-STATUS.md` update
+  - `037d295` — ADR-003 separation of Phase 8 defensive validators from normative Phase 9 classification
+- **Step 3 Reachability & Classification Consistency (`ea68f32`, `037d295`):**
   1. **Pinned SDK & decoder inspection:** Inspected `internal/adapter/goingest/decoder.go` + `go-stellar-sdk@v0.9.0/xdr/xdr_generated.go`, `adapters/js-xdr-adapter/src/decoder.js` + `@stellar/stellar-sdk@17.4.0/lib/esm/xdr/generated/*.js`, and `adapters/rust-xdr-adapter/src/decoder.rs` + `stellar-xdr-30.0.0/src/generated/*.rs` across `GeneralizedTransactionSet`, `TransactionPhase`, `TxSetComponent`, `TransactionEnvelope`, `OperationBody`, `TransactionResultResult`, and `TransactionMeta`.
-  2. **Step 3 reachability conclusion:** All three pinned SDKs represent the exact same variant sets for all seven inspected unions/enums, all three reject unknown inner discriminants during Step 2 decoding (`invalid_input`), and all represented variants are within `ops-1` scope. Therefore, Go's `validateGeneralizedTxSet` and JS's `validateDecodedStructure` unsupported-variant branches are unreachable from wire XDR decoding, and **no reachable shared `out_of_projection_scope` case exists under the current pinned SDKs**.
-  3. **Classification updates (`Section 5`, `12`, `17.1`, `17.2`):** Grounded classification in semantic input conditions; mapped post-decode structural inconsistencies (nil expected arms, missing required fields, `tx_set`/`tx_processing` count mismatches) to `sdk_decode_failure` (`invalid_input`); reserved `out_of_projection_scope` strictly as a forward-compatibility guard for future valid, SDK-recognized, excluded variants; scoped `Section 17.2` tests to behaviors observable under the pinned SDKs.
+  2. **Step 3 reachability conclusion:** All three pinned SDKs represent the exact same variant sets for all seven inspected unions/enums, all three reject unknown inner discriminants during Step 2 decoding (`invalid_input`), and all represented variants are within `ops-1` scope. Therefore, **no reachable shared `out_of_projection_scope` case exists under the current pinned SDKs**.
+  3. **Phase 8 defensive validators vs normative Phase 9 rule (`Section 12`, `17.1`, `17.2`):** Documented that existing Phase 8 `decode_ledger_meta` validators (`validateGeneralizedTxSet` in Go for `txSet.V != 1 || txSet.V1TxSet == nil` and `phase.V` `default:`; `validateDecodedStructure` in JS for `!meta.txSet.v1TxSet`, `!comp.txsMaybeDiscountedFee`, and `phase.type` `default:`) return `unsupported_type` on synthetic/inconsistent in-memory structs that cannot be produced from valid wire XDR, whereas Rust's `count_generalized_tx_set` uses exhaustive non-nullable enums (`invalid_input` only). Left Phase 8 decoders untouched and defined the **normative Phase 9 `decode_ledger_operations` requirement** so invalid/inconsistent structures (including nil expected arms and missing payloads) classify as `sdk_decode_failure` (`invalid_input`), never `out_of_projection_scope`.
   4. **Projection budget (`Section 11`, `17.1`, `17.2`, `18`):** Preserved `MaxOperationProjectionBytes = 131072` (`128 KiB`), `MaxProjectedOperationTxs = 256`, and mandatory worst-case `ComparisonReportV2` size measurement in Phase 9 Unit 2.
 - **Validation Commands & Outcomes:**
-  - `git diff --staged --check` on `ea68f32`: passed (`0` errors).
-  - Pinned SDK source inspection across Go, JS, and Rust: verified identical variant coverage and Step 2 rejection of unknown inner discriminants across all 7 inspected types.
+  - `git diff --staged --check` on `ea68f32` and `037d295`: passed (`0` errors).
+  - `git diff origin/main -- internal/adapter/goingest/decoder.go adapters/js-xdr-adapter/src/decoder.js adapters/rust-xdr-adapter/src/decoder.rs`: empty (Phase 8 decoders unmodified).
   - CI status: no new CI workflow run triggered for this documentation branch (`main` CI at `39cb8a36f45d53ee0ee7140e479a688a4ed7c0b2` passed in `2m50s`).
 
 ## 4. Remaining Uncertainties / Open Questions
