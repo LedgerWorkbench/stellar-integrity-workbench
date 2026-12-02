@@ -117,3 +117,13 @@ Re-extracted `lcm_65695102.xdr` (`1,653,776` bytes, SHA-256 `0316872e732b0e341f6
 - **Canonical `LedgerSemanticProjection` v1 SHA-256 (Go & JS):** `6bda26f190b207f033a7023de7b79c9b36f4a0e8d21dd6c9ce93c85b33b5cc5c` (identical across both adapters)
 - **Evidence & Report Verification:** Both independent run bundles (`manifest.json`, `artifacts/`, `<run_id>.json`, `<run_id>.md`) and the comparison report (`<comparison_id>.json`, `<comparison_id>.md`) passed schema validation, sensitive-content validation, and read-only bundle/report verification.
 - **Horizon Parity:** All recorded Horizon fields (`sequence: 65695102`, `protocol_version: 30`, `close_time_unix: 1795761582`, `ledger_hash`, `previous_ledger_hash`, `successful: 197`, `failed: 24`, `total: 221`) match both adapters identically.
+
+## 7. Three-Way Cross-SDK Comparison Parity (Phase 8)
+
+Re-extracted `lcm_65695102.xdr` (`1,653,776` bytes, SHA-256 `0316872e732b0e341f69f92af0c589a1432309b6c4ef19860ee16423f738e9a3`) was compared across all three independent adapters (`go-ingest` `v0.9.0`, `js-xdr` `17.4.0`, and `rust-xdr` `30.0.0`) via `workbench-worker compare` (`schema_version: "2.0.0"`):
+
+- **Comparison ID:** `cmp_28486388ead51cf5422aa0d364a0e9a7`
+- **Comparison Status:** `match` (`exit_code: 0`, `discrepancies: 0`)
+- **Fields Compared:** `233` (`12` projection header/ledger/transaction summary fields + `221` ordered transaction hashes, `hashes_truncated: false`)
+- **Canonical `LedgerSemanticProjection` v1 SHA-256 (Go, JS, & Rust):** `6bda26f190b207f033a7023de7b79c9b36f4a0e8d21dd6c9ce93c85b33b5cc5c` (identical across all three adapters)
+- **Independent Run Outcomes:** All three runs (`go-ingest`, `js-xdr`, `rust-xdr`) completed with `pass` and verified evidence bundles.
