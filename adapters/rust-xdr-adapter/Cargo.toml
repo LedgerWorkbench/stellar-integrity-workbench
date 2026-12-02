@@ -1,0 +1,8 @@
+[package]
+name = "rust-xdr-adapter"
+version = "0.1.0"
+edition = "2021"
+license = "Apache-2.0"
+
+[dependencies]
+stellar-xdr = "=30.0.0"

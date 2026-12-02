@@ -1,6 +1,8 @@
 # Build artifacts
 workbench-worker
 go-ingest-adapter
+/rust-xdr-adapter
+target/
 *.exe
 
 # Test binaries and coverage
