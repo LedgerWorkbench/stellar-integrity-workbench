@@ -87,22 +87,26 @@ Adopt **Option 3** with **Bounded Operation & Result Summary Scope (`Option D`)*
 - Preserve `AdapterSpec.Operations` allowlist checks in `internal/adapter.NewProductionRegistry`.
 - Require an explicit, versioned, exhaustive canonical enum mapping table for `OperationType` (`0..26`) and `OperationResultCode` / `OperationResultTr` before adapter implementation.
 
-### 10.1 Fee-Bump Result Handling (`InnerResultPair`)
-In `TransactionResultResult`, fee-bump transactions use `txFEE_BUMP_INNER_SUCCESS` or `txFEE_BUMP_INNER_FAILED` with `InnerResultPair` (`InnerTransactionResultPair { transactionHash, result: InnerTransactionResult { result: InnerTransactionResultResult } }`). For every `tx_processing[i]` entry, `OperationSemanticProjection` (`ops-1`) populates fields strictly as follows:
+### 10.1 Fee-Bump Result Handling (`InnerResultPair`) Within the Passphrase-Free Boundary
+In Stellar XDR (`TransactionResultResult`), `InnerResultPair` (`InnerTransactionResultPair { transactionHash, result: InnerTransactionResult { result: InnerTransactionResultResult } }`) is present **only** when the outer `TransactionResultResult.code` is `txFEE_BUMP_INNER_SUCCESS` or `txFEE_BUMP_INNER_FAILED`. For all other outer codes (such as `txSUCCESS`, `txFAILED`, or outer pre-execution validation failures like `txBAD_AUTH` and `txINSUFFICIENT_FEE`), `TransactionResultResult` carries either `results[]` or `void`, and **does not identify the original envelope type** in `tx_set`.
+
+Because `OperationSemanticProjection` (`ops-1`) does not correlate `tx_set` envelopes with `tx_processing` entries (no `network_passphrase`), `ops-1` must **not** emit a boolean `is_fee_bump` that falsely marks an outer-failed fee-bump transaction as non-fee-bump. Instead, every `tx_processing[i]` entry records only facts directly observable from `TransactionResultMeta`:
 - **`tx_hash`**: Outer `TransactionResultPair.transactionHash` (never replaced by `InnerResultPair.transactionHash`).
 - **`tx_result_code`**: Outer `TransactionResultResult.code` (e.g., `txSUCCESS`, `txFAILED`, `txFEE_BUMP_INNER_SUCCESS`, `txFEE_BUMP_INNER_FAILED`, `txBAD_AUTH`).
-- **`is_fee_bump`**: `true` iff outer `code` is `txFEE_BUMP_INNER_SUCCESS` or `txFEE_BUMP_INNER_FAILED`. (If a fee-bump envelope fails outer validation before inner execution — e.g., outer `txBAD_AUTH` — `TransactionResultResult` carries no `InnerResultPair`, so `is_fee_bump` is `false` in `tx_processing`.)
-- **`inner_tx_result_code`**: `InnerResultPair.result.result.code` when `is_fee_bump == true`; `null` otherwise.
+- **`has_inner_result`**: `true` iff `tx_result_code` is `txFEE_BUMP_INNER_SUCCESS` or `txFEE_BUMP_INNER_FAILED` (`InnerResultPair` present on the wire); `false` otherwise. (`false` means no inner result is present in the result entry — it does **not** assert the original envelope was not a fee-bump envelope.)
+- **`inner_tx_result_code`**: `InnerResultPair.result.result.code` when `has_inner_result == true`; `null` otherwise.
 - **`op_result_codes[]`**:
-  - Outer `txSUCCESS` or `txFAILED`: populated from outer `TransactionResultResult.results[]`.
-  - `is_fee_bump == true` (`txFEE_BUMP_INNER_SUCCESS` or `txFEE_BUMP_INNER_FAILED`): populated from `InnerResultPair.result.result.results[]` (which is non-empty when inner `code` is `txSUCCESS` or `txFAILED`, and `[]` for inner pre-operation failures such as `txBAD_AUTH`).
-  - All other outer codes (`void` arm): `[]`.
+  - **Successful ordinary transaction** (`txSUCCESS`): populated from outer `TransactionResultResult.results[]` (`has_inner_result: false`, `inner_tx_result_code: null`).
+  - **Failed ordinary transaction** (`txFAILED` or outer pre-execution failure): populated from outer `TransactionResultResult.results[]` for `txFAILED`, or `[]` for `void` outer failures (`has_inner_result: false`, `inner_tx_result_code: null`).
+  - **Successful fee-bump inner execution** (`txFEE_BUMP_INNER_SUCCESS`): populated from `InnerResultPair.result.result.results[]` (`has_inner_result: true`, `inner_tx_result_code: "txSUCCESS"`).
+  - **Failed fee-bump inner execution** (`txFEE_BUMP_INNER_FAILED`): populated from `InnerResultPair.result.result.results[]` when inner code is `txFAILED`, or `[]` when inner code is a `void` failure such as `txBAD_AUTH` (`has_inner_result: true`, `inner_tx_result_code` = inner code).
+  - **Fee-bump outer validation failure before inner execution** (e.g., outer `txBAD_AUTH`, `txINSUFFICIENT_FEE`): `TransactionResultResult` has the `void` arm, so `has_inner_result: false`, `inner_tx_result_code: null`, `op_result_codes: []`, and `op_meta_count: 0`. The `tx_processing` entry cannot distinguish this from an ordinary transaction's outer failure; ledger-wide fee-bump envelope counts are reported separately in `tx_set_summary.envelope_type_counts.fee_bump`.
 - **`op_meta_count` vs `len(op_result_codes[])`**: `op_meta_count` is counted independently from `txApplyProcessing` (`TransactionMeta` `operations[]` across `V0`..`V4`). A pre-operation or mid-transaction failure may yield `op_meta_count <= len(op_result_codes[])`; both values are projected independently without asserting equality.
 
 ### 10.2 Projection Guarantees
 When `decode_ledger_operations` completes within limits, `OperationSemanticProjection` (`ops-1`) provides bounded cross-SDK parity for:
 - Transaction processing summaries (in `tx_processing` order).
-- Outer transaction result codes (`tx_result_code`), fee-bump indicators (`is_fee_bump`), and `inner_tx_result_code`.
+- Outer transaction result codes (`tx_result_code`), inner-result presence (`has_inner_result`), and `inner_tx_result_code`.
 - Transaction metadata version indicators (`tx_meta_version`: `0..4`) and operation metadata counts (`op_meta_count`).
 - Complete per-transaction operation result-code summaries (`op_result_codes[]`).
 - Transaction-set envelope summaries (`envelope_count`, `envelope_type_counts`).
@@ -112,6 +116,7 @@ When `decode_ledger_operations` completes within limits, `OperationSemanticProje
 ### 10.3 Explicit Limitations
 This projection **does NOT establish**:
 - Per-transaction envelope-to-result correlation (requires `network_passphrase`).
+- Whether an outer pre-execution failure (`void` result arm) originated from a fee-bump or ordinary envelope.
 - Per-operation identity-to-result attribution.
 - Full `MuxedAccount` value parity (only discriminant counting is projected).
 - Full `TransactionMeta` semantic parity (`LedgerEntryChange`, `ContractEvent`, and `SCVal` trees are outside scope).
@@ -119,23 +124,32 @@ This projection **does NOT establish**:
 Comparisons using `OperationSemanticProjection` detect **projected-field disagreements**, not complete operation-level semantic agreement.
 
 ## 11. Resource and Output Limits
+- **Repository limit hierarchy (verified in codebase):**
+  - `ProcessRunner` `DefaultMaxOutputBytes`: `10 MiB` (`10,485,760` bytes) for adapter stdout (`internal/adapter/process_runner.go`).
+  - `evidence.MaxManifestBytes`: `1 MiB` (`1,048,576` bytes) — `evidence.VerifyBundle` bounds `manifest.json` **and every artifact file** (`semantic-projection.json`, `adapter-stdout.json`, `assertions.json`) to `MaxManifestBytes` (`internal/evidence/verify.go`), and `evidence.VerifyComparisonReport` bounds `<comparison_id>.json` to `MaxManifestBytes` (`internal/evidence/compare_v2.go`).
+- **Concrete `MaxOperationProjectionBytes` decision:** Set **`MaxOperationProjectionBytes = 131072` (`128 KiB`)** alongside **`MaxProjectedOperationTxs = 256`**.
+  - *Rationale:* A `128 KiB` ceiling guarantees `semantic-projection.json` and `adapter-stdout.json` stay well under `VerifyBundle`'s `1 MiB` artifact bound (leaving ~`896 KiB` for Protocol v1 envelope/diagnostics) and ensures a 3-way `ComparisonReportV2` (which repeats projected field values across all 3 adapters in `field_comparisons`) stays well below `VerifyComparisonReport`'s `1 MiB` bound.
 - **No silent per-transaction operation truncation:** For every included transaction, `op_result_codes[]` **must** preserve the transaction's complete operation result-code list (subject to the Stellar protocol's maximum operations per transaction, `100`).
-- **Dedicated projection output budget:** Define a dedicated serialized-output budget for `OperationSemanticProjection` (e.g., `MaxOperationProjectionBytes`, distinct from `MaxManifestBytes` and distinct from `ProcessRunner` `max_output_bytes`), alongside a bounded transaction-count cap (e.g., `MaxProjectedOperationTxs = 256`).
-- **Explicit incomplete / limit-exceeded outcome:** If a ledger exceeds the transaction cap or the serialized `OperationSemanticProjection` exceeds `MaxOperationProjectionBytes`, the adapter **must not** emit partial `op_result_codes[]` or silently truncate and report success. Instead, it must return `semantic_projection: null` with a structured limit-exceeded diagnostic, causing the worker/comparison to report `inconclusive` or `failed` — **never** `match` or `pass` based on partial data.
+- **Explicit incomplete / limit-exceeded outcome:** If a ledger exceeds `MaxProjectedOperationTxs` (`256`) or the serialized `OperationSemanticProjection` exceeds `MaxOperationProjectionBytes` (`131,072` bytes), the adapter **must not** emit partial `op_result_codes[]` or silently truncate and report success. Instead, it must return `semantic_projection: null` with a structured `projection_limit_exceeded` diagnostic, causing the worker/comparison to report `inconclusive` or `failed` — **never** `match` or `pass` based on partial data.
 
-## 12. Error Semantics and Classification Precedence
-Adapters and the worker must classify errors using three mutually exclusive categories evaluated in strict precedence order (1 -> 2 -> 3):
+## 12. Deterministic Error Semantics and Classification Procedure
+All three adapters (`go-ingest`, `js-xdr`, `rust-xdr`) must implement the following deterministic classification procedure so identical inputs produce identical error categories across Go, JavaScript, and Rust without relying on SDK-specific exception strings or unsafe ad hoc XDR parsers:
 
-1. **Precedence 1 — `sdk_decode_failure` (`decode.status: "invalid_input"`, exit code `3`):**
-   - *Definition:* Bytes cannot be decoded as valid XDR by the pinned SDK (truncated input before discriminant, malformed body, trailing XDR bytes, depth/length limit exceeded, or internal XDR framing error).
-   - *Cross-SDK mapping:* Go `xdr.SafeUnmarshal` failure (excluding unrecognized union/enum discriminants), JS `fromXdr` throw (after discriminant pre-check), Rust `from_xdr` length/depth/IO/invalid error (excluding unrecognized discriminant).
-2. **Precedence 2 — `unknown_discriminant` (`decode.status: "unsupported_type"` with `unknown_discriminant` diagnostic, exit code `3`):**
-   - *Definition:* An integer union/enum discriminant on the wire is unrecognized by the pinned SDK's XDR definition (e.g., `LedgerCloseMeta` outer discriminant outside `0..2`, unknown `OperationType`, unknown `OperationResultCode`, or unknown `TransactionMeta` discriminant) in an otherwise framed stream.
-   - *Cross-SDK consistency:* Adapters pre-check or inspect the discriminant before/alongside SDK decoding so an unrecognized wire value is not collapsed into generic `out_of_projection_scope`.
-3. **Precedence 3 — `out_of_projection_scope` (`decode.status: "unsupported_type"` with `out_of_projection_scope` diagnostic, exit code `3`):**
-   - *Definition:* The value **is valid and recognized by the pinned SDK**, but is intentionally outside `OperationSemanticProjection` (`ops-1`) scope (e.g., a valid future `TransactionMetaV5` or `LedgerCloseMetaV3` supported by a newer SDK but excluded from `ops-1`).
-
-When an operational failure occurs (any adapter returns `execution.status != "completed"` or `decode.status != "success"`), multi-way comparison **must** report `status: "failed"`. Only when all required adapters return `decode.status: "success"` and valid `OperationSemanticProjection` do differing fields produce `status: "mismatch"` (**projected-field disagreement**).
+1. **Step 1 — Top-level framing & 4-byte outer discriminant check:**
+   - Raw wire-level discriminant inspection is permitted **only** at the top-level 4-byte `LedgerCloseMeta` union discriminant (and on already-decoded SDK structs).
+   - If `len(input) < 4`: classify as **`sdk_decode_failure`** (`decode.status: "invalid_input"`, exit `3`, diagnostic `truncated_xdr_discriminant`).
+   - Read the 4-byte big-endian signed `int32` outer discriminant. The known `LedgerCloseMeta` outer discriminants for the pinned SDKs are `{0, 1, 2}`.
+   - If the outer discriminant is outside `{0, 1, 2}`: classify as **`unknown_discriminant`** (`decode.status: "unsupported_type"`, exit `3`, diagnostic `unknown_discriminant`).
+2. **Step 2 — Full structural XDR decoding by the pinned SDK:**
+   - Invoke the pinned SDK's strict decoder (`xdr.SafeUnmarshal` in Go, `xdr.LedgerCloseMeta.fromXdr` in JS, `LedgerCloseMeta::from_xdr(..., Limits { depth: 500, len })` in Rust).
+   - If full decoding fails (truncated body after discriminant, trailing XDR bytes, malformed enclosing structure, depth/length limit exceeded, or an inner decode failure where the pinned SDK does not expose an unambiguous decoded discriminant): classify conservatively and deterministically as **`sdk_decode_failure`** (`decode.status: "invalid_input"`, exit `3`, diagnostic `xdr_decode_failed`).
+3. **Step 3 — Post-decode inner discriminant and scope validation:**
+   - Inspect the decoded struct's union/enum discriminants (`GeneralizedTransactionSet.V`, `TransactionPhase.V`, `TransactionEnvelope.Type`, `Operation.Body.Type`, `TransactionResultResult.Code`, `TransactionMeta.V`).
+   - If a decoded discriminant is outside the pinned SDK's known enum/union set: classify as **`unknown_discriminant`** (`decode.status: "unsupported_type"`, exit `3`, diagnostic `unknown_discriminant`).
+   - If a decoded discriminant is **valid and recognized by the pinned SDK**, but intentionally excluded from `ops-1`'s declared scope (e.g., a valid future `TransactionMetaV5` or `LedgerCloseMetaV3` in a newer SDK): classify as **`out_of_projection_scope`** (`decode.status: "unsupported_type"`, exit `3`, diagnostic `out_of_projection_scope`).
+4. **Conflict & comparison precedence:**
+   - Precedence order is **`sdk_decode_failure` > `unknown_discriminant` > `out_of_projection_scope`**. A truncated or malformed enclosing structure always yields `sdk_decode_failure` even if a nested field is suspect.
+   - Multi-way comparison reports `status: "failed"` whenever any required adapter returns `execution.status != "completed"` or `decode.status != "success"`. Only when all required adapters return `decode.status: "success"` and valid projections do differing fields produce `status: "mismatch"` (**projected-field disagreement**).
 
 ## 13. Historical Fixture Provenance Requirements
 AWS Public Blockchain archives are a **candidate upstream source**, not a pre-verified fixture inventory. Before any historical fixture is accepted into the Phase 9 corpus, it must be retrieved, extracted, directly inspected for target XDR features, decoded by all three pinned SDKs, and documented with:
@@ -170,9 +184,9 @@ AWS Public Blockchain archives are a **candidate upstream source**, not a pre-ve
 ### 17.1 ADR-003 Acceptance Criteria (Architecture Review Gate)
 ADR-003 may move from **Proposed** to **Accepted** when independent architectural review confirms:
 1. Bounded scope (`Option D`), `ops-1` opt-in versioning (`Option 3`), and explicit limitations are sufficiently defined.
-2. Fee-bump `InnerResultPair` handling and `op_meta_count` independence are unambiguous.
-3. Three-category error semantics and classification precedence (`sdk_decode_failure` > `unknown_discriminant` > `out_of_projection_scope`) are implementable consistently across Go, JS, and Rust.
-4. `MaxOperationProjectionBytes` and no-silent-truncation rules are defined.
+2. Fee-bump `InnerResultPair` handling (`has_inner_result`, `inner_tx_result_code`, `op_result_codes[]`, and `op_meta_count` independence) does not infer missing envelope data across the passphrase-free boundary.
+3. Deterministic 3-step error classification procedure and precedence (`sdk_decode_failure` > `unknown_discriminant` > `out_of_projection_scope`) are implementable consistently across Go, JS, and Rust.
+4. `MaxOperationProjectionBytes = 131072` (`128 KiB`), `MaxProjectedOperationTxs = 256`, complete per-transaction `op_result_codes[]`, and explicit incomplete-result behavior are defined and consistent with `MaxManifestBytes` (`1 MiB`).
 5. Six-dimension historical fixture provenance methodology and Phase 9 candidate units are testable without requiring Phase 9 implementation evidence upfront.
 
 ### 17.2 Phase 9 Implementation Completion Criteria (Post-Implementation Gate)
@@ -181,13 +195,12 @@ Phase 9 is complete only after implementation produces:
 2. Direct XDR inspection and explicit assertions proving each targeted historical feature is present.
 3. Evidence that all three pinned SDKs decode every selected fixture.
 4. A versioned, exhaustive canonical enum mapping table with cross-SDK tests across Go, JS, and Rust.
-5. Passing tests for output limits (`MaxOperationProjectionBytes`, complete `op_result_codes[]` per tx) and incomplete-result behavior.
-6. Passing tests for all three error categories and overlapping/ambiguous classification boundaries.
+5. Passing tests for output limits (`MaxOperationProjectionBytes = 128 KiB`, `MaxProjectedOperationTxs = 256`, complete `op_result_codes[]` per tx) and incomplete-result behavior.
+6. Passing cross-SDK tests for all required error-classification boundaries: valid known discriminants, unknown union discriminants, unknown enum discriminants, truncated input before discriminant, truncated input after discriminant, malformed enclosing structures, valid recognized out-of-scope values, and ambiguous/conflicting failure conditions.
 7. Passing regression tests proving existing v1 evidence bundles and v1.0.0/v2.0.0 comparison reports remain verifiable unchanged.
 
 ## 18. Open Questions
-1. What exact byte ceiling should `MaxOperationProjectionBytes` enforce (e.g., `512 KiB` vs `1 MiB`) so `OperationSemanticProjection` and comparison reports stay comfortably within `MaxManifestBytes`?
-2. Which exact historical Pubnet ledger sequences (verified via direct XDR inspection and Horizon/archive cross-checks) will be selected in Phase 9 Unit 1 for Protocols 13, 18/19, 20, and 23?
+- Which exact historical Pubnet ledger sequences (verified via direct XDR inspection and archive cross-checks) will be selected in Phase 9 Unit 1 for Protocols 13, 18/19, 20, and 23?
 
 ## 19. References
 - `PROJECT-STATUS.md`
