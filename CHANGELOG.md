@@ -21,3 +21,9 @@ All notable changes to Stellar Integrity Workbench are documented in this file.
   - Allowlisted `js-xdr` registration in `internal/adapter.NewProductionRegistry` and `ProcessRunner` fixed-argument execution.
   - Generic `SupportedAssertionKinds` in `internal/evidence`, `schemas/comparison-report.schema.json` (`1.0.0`), and `internal/evidence/compare.go`.
   - `workbench-worker run --adapter go-ingest|js-xdr` and `workbench-worker compare` CLI subcommand with parity, discrepancy, partial-failure, and environment-isolation tests.
+- **Phase 8 — Independent Rust XDR Adapter & Multi-Way Conformance:**
+  - `docs/architecture/adr-002-rust-xdr-conformance.md` (`Accepted`).
+  - Independent Rust XDR adapter (`adapters/rust-xdr-adapter`) pinned to `stellar-xdr = "=30.0.0"` (`Cargo.lock`) on stable `rustc 1.97.1`, decoding `LedgerCloseMeta` V0/V1/V2 with explicit limits and trailing-byte rejection.
+  - Allowlisted `rust-xdr` registration in `internal/adapter.NewProductionRegistry` and `ProcessRunner` integration.
+  - Adapter-neutral multi-way comparison (`internal/evidence/compare_v2.go`), `schemas/comparison-report-v2.schema.json` (`2.0.0`), and `schema_version`-dispatched `VerifyComparisonReport` (`1.0.0` and `2.0.0`).
+  - `workbench-worker compare` defaulting to all registered adapters (`go-ingest,js-xdr,rust-xdr`) with optional `--adapters` selection, plus three-way synthetic and authentic Pubnet ledger `65695102` parity verification.

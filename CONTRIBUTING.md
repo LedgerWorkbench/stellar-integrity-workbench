@@ -6,7 +6,8 @@ Thank you for contributing to Stellar Integrity Workbench. All contributions mus
 
 - **Go toolchain:** Go 1.25 or newer (`go 1.25.0` in `go.mod`).
 - **Node.js toolchain:** Node.js 24 (`24.21.0`) for `adapters/js-xdr-adapter`.
-- **Pinned Stellar SDKs:** `github.com/stellar/go-stellar-sdk v0.9.0` and `@stellar/stellar-sdk@17.4.0` (do not upgrade without an explicit architecture/compatibility decision).
+- **Rust toolchain:** Stable Rust (`1.97.1` / `cargo 1.97.1`, `stellar-xdr` crate MSRV `1.87.0`) for `adapters/rust-xdr-adapter`.
+- **Pinned Stellar SDKs:** `github.com/stellar/go-stellar-sdk v0.9.0`, `@stellar/stellar-sdk@17.4.0`, and `stellar-xdr = "=30.0.0"` (do not upgrade without an explicit architecture/compatibility decision).
 - **C compiler:** Required for `go test -race`.
 
 ## Required Local Validation
@@ -15,6 +16,7 @@ Run all of the following commands before opening a pull request or pushing chang
 
 ```bash
 (cd adapters/js-xdr-adapter && npm ci && npm run check && npm test)
+(cd adapters/rust-xdr-adapter && cargo fmt --check && cargo check --locked && cargo test --locked && cargo build --release --locked)
 gofmt -l .
 go test ./... -count=1
 go test -race ./... -count=1
