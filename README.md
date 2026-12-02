@@ -2,26 +2,29 @@
 
 Stellar Integrity Workbench is a local-first conformance and regression replay engine for already-produced Stellar ledger-close metadata (`LedgerCloseMeta` XDR). It verifies immutable local inputs, runs an allowlisted ingestion adapter in a bounded subprocess, evaluates typed assertions, writes and independently verifies an immutable evidence bundle, and renders schema-validated JSON and Markdown reports.
 
-> **Ingestion Replay Boundary:** This workbench tests how Stellar SDK decoders interpret already-produced `LedgerCloseMeta` XDR against pinned SDK dependencies (`github.com/stellar/go-stellar-sdk v0.9.0`). It is **not** Stellar Consensus Protocol (SCP) consensus replay, a replacement for Stellar Core, a general-purpose indexer, a dashboard/hosted service, or a Soroban smart contract application.
+> **Ingestion Replay Boundary:** This workbench tests how independent Stellar SDK decoders interpret already-produced `LedgerCloseMeta` XDR against pinned SDK dependencies (`github.com/stellar/go-stellar-sdk v0.9.0` and `@stellar/stellar-sdk@17.4.0`). It is **not** Stellar Consensus Protocol (SCP) consensus replay, a replacement for Stellar Core, a general-purpose indexer, a dashboard/hosted service, or a Soroban smart contract application.
 
 ## Current Implementation Status
 
 - **Phase 6 Core Engine (Units 1–10):** Local Go CLI worker (`cmd/workbench-worker`), allowlisted Go ingestion adapter (`cmd/go-ingest-adapter`), corpus manifest validation, root-confined input verification, typed assertion engine, immutable evidence bundle writer/verifier, JSON/Markdown reporting, pre-persistence/pre-parse sensitive-content validation, and GitHub Actions CI workflow.
+- **Phase 7 Cross-SDK Conformance (Units 0–8):** Independent JavaScript XDR adapter (`adapters/js-xdr-adapter`, `@stellar/stellar-sdk@17.4.0` on Node.js 24), shared `LedgerSemanticProjection` v1 canonical projection and hashing, `--adapter go-ingest|js-xdr` selection on `run`, and `workbench-worker compare` producing schema-validated comparison reports (`schemas/comparison-report.schema.json`).
 - **Go Toolchain:** Go 1.25+ (`go 1.25.0` in `go.mod`)
-- **Pinned Stellar Go SDK:** `github.com/stellar/go-stellar-sdk v0.9.0`
-- **Deferred (Not Yet Implemented):** JavaScript (`@stellar/stellar-sdk`) and Rust (`stellar-xdr`) adapters, web UI/API, remote object storage, and digital signatures. No independent security audit has been performed.
+- **Node.js Toolchain:** Node.js `24.21.0` (`@stellar/stellar-sdk@17.4.0` pinned in `adapters/js-xdr-adapter/package-lock.json`)
+- **Deferred (Not Yet Implemented):** Rust (`stellar-xdr`) adapter, web UI/API, remote object storage, and digital signatures. No independent security audit has been performed.
 
 ## Prerequisites and Building
 
 - **Go:** 1.25 or newer
+- **Node.js & npm:** Node.js 24 (`24.21.0`) for `js-xdr` and `compare`
 - **C compiler (`gcc`/`clang`):** Required when running `go test -race`
 
-Build both binaries into the same directory (the worker resolves `go-ingest-adapter` from its own executable directory):
+Build the Go binaries and install the JavaScript adapter dependencies:
 
 ```bash
 mkdir -p bin artifacts
 go build -o ./bin/go-ingest-adapter ./cmd/go-ingest-adapter
 go build -o ./bin/workbench-worker ./cmd/workbench-worker
+(cd adapters/js-xdr-adapter && npm ci)
 ```
 
 Verify the build:
@@ -38,14 +41,28 @@ Verify the build:
 1. Place the immutable `LedgerCloseMeta` XDR binary at a safe corpus-relative path beneath your trusted corpus root (for example, `./corpus/objects/sha256/<digest>`).
 2. Create a corpus manifest JSON conforming to `schemas/corpus-manifest.schema.json` (`1.0.0`) whose `input.object_path`, `input.sha256`, and `input.byte_length` match the local file. (See [`docs/validation/ledger-sample-65695102.md`](docs/validation/ledger-sample-65695102.md) for reproducible extraction of an authentic Pubnet sample using `tools/extract-ledger-meta`; the sample binary is intentionally not committed.)
 
-## Running a Replay Job
+## Running a Replay or Cross-SDK Comparison Job
+
+Single-adapter replay (`--adapter` defaults to `go-ingest`, or pass `js-xdr`):
 
 ```bash
 ./bin/workbench-worker run \
+  --adapter go-ingest \
   --manifest ./corpus/manifests/case.json \
   --input-root ./corpus \
   --input objects/sha256/<digest> \
   --output-dir ./artifacts
+```
+
+Cross-SDK comparison (`go-ingest` vs `js-xdr` against the same verified input):
+
+```bash
+./bin/workbench-worker compare \
+  --manifest ./corpus/manifests/case.json \
+  --input-root ./corpus \
+  --input objects/sha256/<digest> \
+  --output-dir ./artifacts \
+  --json
 ```
 
 ### Flags
@@ -56,6 +73,7 @@ Verify the build:
 | `--input-root` | Trusted local corpus-object root directory (required) |
 | `--input` | Canonical corpus-relative object path matching `input.object_path` (required) |
 | `--output-dir` | Existing output directory for evidence bundles and reports (required) |
+| `--adapter` | Registered adapter ID for `run`: `go-ingest` (default) or `js-xdr` |
 | `--json` | Emit a single JSON report (or sanitized JSON error envelope) to stdout |
 | `--timeout-ms` | Adapter execution timeout in milliseconds (default: `30000`, max: `3600000`) |
 | `--max-input-bytes` | Maximum allowed input bytes (default: `67108864` / 64 MiB, max: `1073741824`) |
@@ -117,12 +135,14 @@ go mod verify
 - [`docs/architecture/core-engine.md`](docs/architecture/core-engine.md) — Detailed Phase 6 core engine implementation
 - [`docs/architecture/replay-lifecycle.md`](docs/architecture/replay-lifecycle.md) — Execution states, outcomes, and failure handling
 - [`docs/architecture/adapter-compatibility.md`](docs/architecture/adapter-compatibility.md) — Verified adapter/SDK matrix
+- [`docs/architecture/cross-sdk-comparison.md`](docs/architecture/cross-sdk-comparison.md) — Cross-SDK comparison pipeline and canonical projection hashing
+- [`docs/architecture/adr-001-js-adapter-integration.md`](docs/architecture/adr-001-js-adapter-integration.md) — ADR-001: Independent JavaScript SDK integration
 - [`docs/validation/ledger-sample-65695102.md`](docs/validation/ledger-sample-65695102.md) — Authentic Pubnet ledger sample provenance and local validation notes
 
 ## Known Limitations
 
 - Local-only execution; remote manifest/input fetching, object storage, and digital signatures are not implemented.
-- Only the built-in `go-ingest` adapter (`github.com/stellar/go-stellar-sdk v0.9.0`) is registered; JavaScript and Rust adapters are deferred.
+- Registered production adapters are `go-ingest` (`github.com/stellar/go-stellar-sdk v0.9.0`) and `js-xdr` (`@stellar/stellar-sdk@17.4.0`); the Rust (`stellar-xdr`) adapter is deferred.
 - `ProcessRunner` provides bounded subprocess isolation, not full OS container, memory cgroup, or network-namespace isolation.
 - Pattern-based sensitive-content detection in `internal/reportsafety` is defense in depth, not guaranteed identification of all possible secrets.
 - The authentic Pubnet `65695102` sample binary is intentionally not committed to the repository; ordinary CI runs self-contained unit and synthetic end-to-end tests without network access.

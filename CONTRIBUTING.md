@@ -5,7 +5,8 @@ Thank you for contributing to Stellar Integrity Workbench. All contributions mus
 ## Development Setup
 
 - **Go toolchain:** Go 1.25 or newer (`go 1.25.0` in `go.mod`).
-- **Pinned Stellar SDK:** `github.com/stellar/go-stellar-sdk v0.9.0` (do not upgrade without an explicit architecture/compatibility decision).
+- **Node.js toolchain:** Node.js 24 (`24.21.0`) for `adapters/js-xdr-adapter`.
+- **Pinned Stellar SDKs:** `github.com/stellar/go-stellar-sdk v0.9.0` and `@stellar/stellar-sdk@17.4.0` (do not upgrade without an explicit architecture/compatibility decision).
 - **C compiler:** Required for `go test -race`.
 
 ## Required Local Validation
@@ -13,6 +14,7 @@ Thank you for contributing to Stellar Integrity Workbench. All contributions mus
 Run all of the following commands before opening a pull request or pushing changes:
 
 ```bash
+(cd adapters/js-xdr-adapter && npm ci && npm run check && npm test)
 gofmt -l .
 go test ./... -count=1
 go test -race ./... -count=1

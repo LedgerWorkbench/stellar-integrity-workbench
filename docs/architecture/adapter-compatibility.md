@@ -1,22 +1,26 @@
 # Adapter Compatibility Matrix
 
-**Last Updated:** Phase 6, Unit 10
+**Last Updated:** Phase 7
 
-> **Note:** Claims below reflect only behaviour verified by the Unit 5 implementation and its test suite. Compatibility with all Stellar protocol versions or arbitrary future XDR variants is not claimed.
+> **Note:** Claims below reflect only behaviour verified by the implemented adapters and their test suites. Compatibility with all Stellar protocol versions or arbitrary future XDR variants is not claimed.
 
 ## 1. Registered Production Adapters
 
-| Adapter ID | Binary | Language | Pinned SDK Dependency | Supported Operations | Status (Unit 5) |
+| Adapter ID | Runtime / Binary | Language | Pinned SDK Dependency | Supported Operations | Status |
 |---|---|---|---|---|---|
 | `go-ingest` | `go-ingest-adapter` | Go 1.25 | `github.com/stellar/go-stellar-sdk v0.9.0` | `decode_ledger_meta` | Implemented: `LedgerCloseMeta` V0/V1/V2 XDR decoding (`xdr.SafeUnmarshal`) and `projection_version: "1"` |
+| `js-xdr` | `node` + `adapters/js-xdr-adapter/src/index.js` | Node.js 24 (`24.21.0`) | `@stellar/stellar-sdk@17.4.0` | `decode_ledger_meta` | Implemented: `LedgerCloseMeta` V0/V1/V2 XDR decoding (`xdr.LedgerCloseMeta.fromXDR`) and `projection_version: "1"` |
 
 ### `go-ingest` Verified Scope & Limitations
 - **Verified:** Local regular-file/size/SHA-256 checks, `xdr.SafeUnmarshal` into `xdr.LedgerCloseMeta` (V0, V1, V2), `ingest/ledger.TransactionCounts`, and bounded semantic projection (up to 256 processing-order transaction hashes).
 - **Limitations:** Does not invoke `ingest.NewLedgerTransactionReaderFromLedgerCloseMeta` because Protocol v1 does not carry a network passphrase. Unsupported outer/inner XDR variants are rejected with structured errors.
 
+### `js-xdr` Verified Scope & Limitations
+- **Verified:** Single-document stdin/stdout Protocol v1 handling, bounded `input.xdr` size and SHA-256 verification, `xdr.LedgerCloseMeta.fromXDR` (V0, V1, V2 including generalized tx sets and parallel tx execution stages), transaction count classification (`txSuccess`, `txFeeBumpInnerSuccess`, and failures), and bounded processing-order transaction hashes (up to 256).
+- **Limitations:** Registered only when trusted `node` and repository-owned `adapters/js-xdr-adapter/src/index.js` paths are configured; CLI flags and manifests cannot override executable, script, or `NODE_OPTIONS`.
+
 ## 2. Planned Adapters (Not Yet Implemented)
 
-- JavaScript XDR/SDK adapter (`@stellar/stellar-sdk`) — planned for later units.
 - Rust XDR adapter (`stellar-xdr`) — planned for later units.
 
 ## 3. Test-Only Helpers
