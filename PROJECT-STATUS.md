@@ -90,10 +90,15 @@ Phase 8 implementation and current-head CI verification are complete. The remain
 - Pattern-based sensitive-content detection in `internal/reportsafety` is defense in depth, not exhaustive secret detection.
 - No independent security audit has been performed.
 
-## 6. Exact Next Implementation Task
+## 6. Phase 9 Progress & Exact Next Implementation Task
 
-- **Phase 9 Unit 0 (Completed):** ADR-003 acceptance confirmed on PR #2 (`docs/adr-003-historical-operation-conformance`, `69114e8` / `7496f13`, `Core Engine CI` run `46989282228` `success`, PR #2 `open` awaiting merge); `feat/phase9-operation-conformance` established from verified `main` baseline `39cb8a36f45d53ee0ee7140e479a688a4ed7c0b2`.
+- **Phase 9 Unit 0 (`b98cd71`):** ADR-003 acceptance confirmed on PR #2 (`docs/adr-003-historical-operation-conformance`, `69114e8` / `7496f13`, `Core Engine CI` run `46989282228` `success`); `feat/phase9-operation-conformance` established from verified `main` baseline `39cb8a36f45d53ee0ee7140e479a688a4ed7c0b2`.
+- **Phase 9 Unit 1 (Completed):**
+  - Added [`tools/inspect-ledger-features`](tools/inspect-ledger-features/main.go) (`main_test.go`) and [`docs/validation/historical-fixture-inventory.md`](docs/validation/historical-fixture-inventory.md).
+  - Retrieved, extracted, SHA-256-verified, directly XDR-inspected, and 3-SDK-decoded (`go-ingest v0.9.0`, `js-xdr 17.4.0`, `rust-xdr 30.0.0`) 9 Pubnet ledgers from `aws-public-blockchain` (`v1.1/stellar/ledgers/pubnet`): `29000000` (P12), `30500000` (P13), `38500001` & `38500002` (P18), `50500000` & `51500017` (P20), `58500000` (P22), `65695081` & `65695102` (P30).
+  - Directly observed `LedgerCloseMetaV0`/`V1`/`V2`, `ENVELOPE_TYPE_TX_V0`/`TX`/`TX_FEE_BUMP`, `InnerResultPair`, `KEY_TYPE_MUXED_ED25519`, `LIQUIDITY_POOL_DEPOSIT`/`WITHDRAW`, `PreconditionsV2`, `ED25519_SIGNED_PAYLOAD`, `INVOKE_HOST_FUNCTION` (op `24`), `ParallelTxsComponent` (`TransactionPhase::V1`), and `TransactionMetaV4`.
+  - **Recorded Evidence Gaps:** (a) All inspected `aws-public-blockchain` `v1.1` ledgers (`29000000`..`65695102`) carry `TransactionMetaV4` (historical `TransactionMetaV0`/`V1`/`V3` are absent in the normalized `v1.1` archive); (b) `EXTEND_FOOTPRINT_TTL` (op `25`) and `RESTORE_FOOTPRINT` (op `26`) were not observed in the 9 selected ledgers or the 140-ledger scan.
 - **Outstanding Empirical Obligations:**
-  1. **Unit 1:** Historical XDR fixture inventory, retrieval, direct feature verification, three-SDK decoding, provenance, integrity, and licensing.
+  1. **Unit 1 residual:** Supplement `TransactionMetaV0`/`V1`/`V3` (e.g., unit/synthetic fixtures or un-normalized archive) and ops `25`–`26` Pubnet samples before Unit 7 parity verification.
   2. **Unit 2:** `OperationSemanticProjection` (`ops-1`) contract, exhaustive canonical enum mappings, schema, request-schema extension, and serialized projection / `ComparisonReportV2` size measurements (including worst-case 8-adapter mismatch cases against the `1 MiB` report limit).
-- **Exact Next Task:** **Phase 9 Unit 1 — Historical fixture inventory, retrieval and direct XDR feature verification.** (Wait for authorization before executing Unit 1.)
+- **Exact Next Task:** **Phase 9 Unit 2 — Projection contract, enum mappings, schema, budget measurement and request schema extension.** (Wait for authorization before executing Unit 2.)
