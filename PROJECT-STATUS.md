@@ -23,22 +23,21 @@
 - **Commit History on PR #2:**
   - `15bde58` — Initial ADR-003 proposal
   - `7e0de63` — Narrowed scope and strict limits
-  - `f1788e9` — Previous `PROJECT-STATUS.md` update
-  - `df30c5a` — Final corrective ADR-003 revision (five review findings addressed)
-- **Five Architectural Corrections Applied in `df30c5a`:**
-  1. Corrected Protocol 23 / ledger `65695102` evidence scope (clarifying `65695102` is Protocol 30 and does not prove `ParallelTxsComponent` or `TransactionMetaV4` presence without direct XDR inspection).
-  2. Defined mutually exclusive 3-category error semantics and strict precedence (`sdk_decode_failure` > `unknown_discriminant` > `out_of_projection_scope`).
-  3. Specified exact fee-bump `InnerResultPair` handling (`tx_hash`, `tx_result_code`, `is_fee_bump`, `inner_tx_result_code`, `op_result_codes[]`, and `op_meta_count` independence).
-  4. Separated ADR-003 acceptance criteria (Section 17.1) from Phase 9 implementation completion criteria (Section 17.2).
-  5. Added a 6-dimension historical fixture evidence matrix (`Protocol Spec`, `SDK Types`, `Sample Retrieval`, `Direct Feature Presence`, `3-SDK Decode`, `Provenance & License`).
+  - `f1788e9` — `PROJECT-STATUS.md` update
+  - `df30c5a` — Corrective ADR-003 revision (five review findings addressed)
+  - `edb0e77` — `PROJECT-STATUS.md` update
+  - `7a5a79e` — Final focused ADR-003 corrective pass (fee-bump `has_inner_result`, deterministic 3-step error classification, concrete `MaxOperationProjectionBytes = 131072` / `128 KiB` ceiling)
+- **Three Final Corrections Applied in `7a5a79e`:**
+  1. Replaced `is_fee_bump` with `has_inner_result` (`true` iff `InnerResultPair` is present) so outer pre-execution failures (`void` arm) never falsely assert a non-fee-bump envelope.
+  2. Specified a deterministic 3-step cross-SDK error classification procedure (`sdk_decode_failure` > `unknown_discriminant` > `out_of_projection_scope`) limiting raw wire inspection to the top-level 4-byte discriminant with conservative fallback on inner decode failures.
+  3. Resolved `MaxOperationProjectionBytes = 131072` (`128 KiB`) alongside `MaxProjectedOperationTxs = 256` from the repository's actual `MaxManifestBytes` (`1 MiB`) artifact and comparison-report bounds.
 - **Validation Commands & Outcomes:**
-  - `git diff --staged --check` on `df30c5a`: passed (`0` errors).
-  - Structural & path check on ADR-003 (`200` lines): verified all 10 referenced repository paths exist and required sections/terms are present.
+  - `git diff --staged --check` on `7a5a79e`: passed (`0` errors).
+  - Structural & path validation on ADR-003 (`213` lines): passed (all 7 code/doc paths verified present).
 
 ## 4. Remaining Uncertainties / Open Questions
 
-1. Exact `MaxOperationProjectionBytes` ceiling (`512 KiB` vs `1 MiB`) so `OperationSemanticProjection` and comparison reports stay comfortably within `MaxManifestBytes`.
-2. Exact historical Pubnet ledger sequences to retrieve, extract, and verify across all three pinned SDKs in Phase 9 Unit 1 for Protocols 13, 18/19, 20, and 23.
+- Which exact historical Pubnet ledger sequences (verified via direct XDR inspection and archive cross-checks) will be selected in Phase 9 Unit 1 for Protocols 13, 18/19, 20, and 23?
 
 ## 5. Remaining Limitations
 
