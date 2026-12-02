@@ -42,6 +42,7 @@
   - `6870855` — `PROJECT-STATUS.md` update
   - `9b02662` — ADR-003 process-memory boundary correction (`Section 12.3` & `Section 14`)
   - `86b4b25` — `PROJECT-STATUS.md` update
+  - `69114e8` (`69114e8211d0015ccff77caf4e4a3768f54f119c`) — `docs(adr): mark ADR-003 accepted and update project status`
 - **Outstanding Phase 9 Implementation Obligations:**
   1. **Unit 1:** Retrieve and directly verify historical XDR fixtures, including targeted feature presence, three-SDK decoding, provenance, integrity, and licensing.
   2. **Unit 2:** Measure serialized projection and `ComparisonReportV2` sizes, including worst-case eight-adapter mismatch cases, and verify the `1 MiB` report limit.
@@ -51,9 +52,11 @@
   3. **Phase 8 defensive validators vs normative Phase 9 sequential rule (`Section 12`, `17.1`, `17.2`):** Documented that existing Phase 8 `decode_ledger_meta` validators (`validateGeneralizedTxSet` in Go; `validateDecodedStructure` in JS) return `unsupported_type` on synthetic/inconsistent in-memory structs unreachable from valid wire XDR, whereas Rust's `count_generalized_tx_set` uses exhaustive non-nullable enums (`invalid_input` only). Left Phase 8 decoders untouched and defined an explicit **sequential Stage 1–4 procedure** (Stage 1 outer framing -> Stage 2 full SDK decoding -> Stage 3 structural validation -> Stage 4 projection-scope validation), where an earlier stage terminates classification immediately.
   4. **Cross-SDK decoding-limit & process-memory boundary (`Section 5`, `11`, `12.3`, `14`, `17`):** Separated protocol/request limits (`limits.max_input_bytes` enforced pre-decode -> `input_too_large`; `limits.max_output_bytes` bounding captured stdout; `limits.timeout_ms` bounding wall-clock execution), SDK decoding limits (Stage 2 `depth` and `len` -> `sdk_decode_failure` / `invalid_input`), and projection output ceilings (`MaxProjectedOperationTxs = 256`, provisional `MaxOperationProjectionBytes = 131072` / `128 KiB` -> `projection_limit_exceeded`). Aligned Phase 9 `rust-xdr` `decode_ledger_operations` depth to `1500` to match Go (`DecodeDefaultMaxDepth = 1500`) and JS (`DEFAULT_MAX_DEPTH = 1500`, without a `maxDepth` option on `fromXdr`), while keeping Phase 8 `decode_ledger_meta` (`depth: 500`) unchanged. Clarified in `Section 12.3` and `Section 14` that `ProcessRunner` and request limits do not establish an OS-level process-memory sandbox, Go's `xdr.SafeUnmarshal` does not pass an explicit `MaxMemoryBytes` budget, JS/Rust lack equivalent SDK-level memory controls, and hard memory ceilings require host/container OS resource controls.
 - **Validation Commands & Outcomes:**
-  - `git diff --staged --check` on `ea68f32`, `037d295`, `603d6d9`, `4d55d29`, and `9b02662`: passed (`0` errors).
+  - `git diff --staged --check` on `ea68f32`, `037d295`, `603d6d9`, `4d55d29`, `9b02662`, and `69114e8`: passed (`0` errors).
   - `git diff origin/main -- internal/adapter/goingest/decoder.go adapters/js-xdr-adapter/src/decoder.js adapters/rust-xdr-adapter/src/decoder.rs`: empty (Phase 8 decoders unmodified).
-  - CI status: `Core Engine CI` run `46986881044` on `docs/adr-003-historical-operation-conformance` at `86b4b257161910db500787d2d750dd37ca8eca28` (`completed`, `success`); `main` CI at `39cb8a36f45d53ee0ee7140e479a688a4ed7c0b2` passed in `2m50s`.
+  - Current-head CI (`69114e8211d0015ccff77caf4e4a3768f54f119c`): `Core Engine CI` run [`46988411543`](https://github.com/LedgerWorkbench/stellar-integrity-workbench/actions/runs/46988411543) (`completed`, `success`).
+  - Previous-head CI (`86b4b257161910db500787d2d750dd37ca8eca28`): `Core Engine CI` run `46986881044` (`completed`, `success`).
+  - `main` CI (`39cb8a36f45d53ee0ee7140e479a688a4ed7c0b2`): passed in `2m50s`.
 
 ## 4. Remaining Uncertainties / Open Questions
 
