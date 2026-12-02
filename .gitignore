@@ -1,0 +1,25 @@
+# Build artifacts
+workbench-worker
+go-ingest-adapter
+/rust-xdr-adapter
+target/
+*.exe
+
+# Test binaries and coverage
+*.test
+*.out
+coverage.html
+
+# IDE and editor files
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Node.js dependencies
+node_modules/

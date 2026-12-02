@@ -1,0 +1,139 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/LedgerWorkbench/stellar-integrity-workbench/schemas/comparison-report.schema.json",
+  "title": "ComparisonReport",
+  "description": "Versioned cross-SDK comparison report schema v1.0.0 for Stellar Integrity Workbench.",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "comparison_id",
+    "case_id",
+    "classification",
+    "created_at",
+    "status",
+    "input",
+    "runs",
+    "field_comparisons",
+    "discrepancies",
+    "limitations"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "type": "string",
+      "const": "1.0.0"
+    },
+    "comparison_id": {
+      "type": "string",
+      "pattern": "^[a-zA-Z0-9_-]+$",
+      "minLength": 1,
+      "maxLength": 256
+    },
+    "case_id": {
+      "type": "string",
+      "pattern": "^case_[a-z0-9_\\-]+$",
+      "minLength": 6,
+      "maxLength": 128
+    },
+    "classification": {
+      "type": "string",
+      "enum": [
+        "verified_ledger_sample",
+        "historical_regression",
+        "reproduced_regression",
+        "synthetic_fixture",
+        "unverified"
+      ]
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "status": {
+      "type": "string",
+      "enum": ["match", "mismatch", "inconclusive", "failed"]
+    },
+    "input": {
+      "type": "object",
+      "required": ["sha256", "byte_length", "format", "object_path"],
+      "additionalProperties": false,
+      "properties": {
+        "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+        "byte_length": { "type": "integer", "minimum": 0 },
+        "format": { "type": "string", "minLength": 1 },
+        "object_path": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^[a-zA-Z0-9_-][a-zA-Z0-9_.-]*(/[a-zA-Z0-9_-][a-zA-Z0-9_.-]*)*$"
+        }
+      }
+    },
+    "runs": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": {
+        "type": "object",
+        "required": [
+          "adapter_id",
+          "adapter_version",
+          "sdk_version",
+          "run_id",
+          "run_state",
+          "run_outcome",
+          "execution_status",
+          "decode_status",
+          "projection_sha256",
+          "bundle_manifest_sha256",
+          "error_code"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "adapter_id": { "type": "string", "minLength": 1 },
+          "adapter_version": { "type": "string", "minLength": 1 },
+          "sdk_version": { "type": "string", "minLength": 1 },
+          "run_id": { "type": "string", "pattern": "^[a-zA-Z0-9_-]+$", "minLength": 1 },
+          "run_state": { "type": "string", "enum": ["completed", "failed", "cancelled"] },
+          "run_outcome": { "type": ["string", "null"], "enum": ["pass", "regression", "inconclusive", "not_applicable", null] },
+          "execution_status": { "type": ["string", "null"] },
+          "decode_status": { "type": ["string", "null"] },
+          "projection_sha256": { "type": ["string", "null"], "pattern": "^[0-9a-f]{64}$" },
+          "bundle_manifest_sha256": { "type": ["string", "null"], "pattern": "^[0-9a-f]{64}$" },
+          "error_code": { "type": ["string", "null"] }
+        }
+      }
+    },
+    "field_comparisons": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["path", "status", "go_value", "js_value"],
+        "additionalProperties": false,
+        "properties": {
+          "path": { "type": "string", "minLength": 1 },
+          "status": { "type": "string", "enum": ["match", "mismatch", "unavailable"] },
+          "go_value": {},
+          "js_value": {}
+        }
+      }
+    },
+    "discrepancies": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["path", "go_value", "js_value", "detail"],
+        "additionalProperties": false,
+        "properties": {
+          "path": { "type": "string", "minLength": 1 },
+          "go_value": {},
+          "js_value": {},
+          "detail": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "limitations": {
+      "type": "array",
+      "items": { "type": "string" }
+    }
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "name": "@ledgerworkbench/js-xdr-adapter",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Stellar Integrity Workbench JavaScript XDR adapter using @stellar/stellar-sdk v17.4.0",
+  "type": "module",
+  "main": "src/index.js",
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "check": "node --check src/index.js src/protocol.js src/decoder.js src/projection.js"
+  },
+  "dependencies": {
+    "@stellar/stellar-sdk": "17.4.0"
+  }
+}
