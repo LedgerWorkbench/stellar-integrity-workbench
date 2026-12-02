@@ -29,12 +29,14 @@
   - `7a5a79e` — Final focused ADR-003 corrective pass (fee-bump `has_inner_result`, deterministic 3-step error classification, `MaxOperationProjectionBytes`)
   - `8cd4a89` — `PROJECT-STATUS.md` update
   - `151a054` — ADR-003 refinement (cross-SDK decoder error classification fallback & `128 KiB` `ComparisonReportV2` expansion analysis)
-- **Two Corrections Applied in `151a054`:**
-  1. **Deterministic cross-SDK error classification (`Section 12` & `17.2`):** Verified `internal/adapter/goingest/decoder.go`, `adapters/js-xdr-adapter/src/decoder.js`, and `adapters/rust-xdr-adapter/src/decoder.rs`; defined conservative common fallback to `sdk_decode_failure` (`invalid_input`) for Step 2 SDK decode failures (including unknown inner discriminants not reliably exposed without exception parsing) while reserving `unknown_discriminant` for Step 1 outer discriminants `{0, 1, 2}` and Step 3 decoded structs, and `out_of_projection_scope` for SDK-recognized values excluded from `ops-1`.
-  2. **Projection budget & `ComparisonReportV2` expansion (`Section 11`, `17.1`, `17.2`, `18`):** Clarified `MaxOperationProjectionBytes = 131072` (`128 KiB`) is a proposed per-projection ceiling; documented 10x–25x `ComparisonReportV2` expansion across `field_comparisons` and `discrepancies` (`json.MarshalIndent` across 3–8 adapters) vs `MaxManifestBytes` (`1 MiB`); made worst-case serialized-size measurement and enforcement mandatory in Phase 9 Unit 2.
+  - `02fb3bf` — `PROJECT-STATUS.md` update
+  - `4cb0f9c` — ADR-003 inner-discriminant classification alignment & removal of unverified expansion estimate
+- **Two Corrections Applied in `151a054` (Refined in `4cb0f9c`):**
+  1. **Deterministic cross-SDK error classification (`Section 12` & `17.2`):** Verified `internal/adapter/goingest/decoder.go` (`go-stellar-sdk v0.9.0`), `adapters/js-xdr-adapter/src/decoder.js` (`@stellar/stellar-sdk@17.4.0`), and `adapters/rust-xdr-adapter/src/decoder.rs` (`stellar-xdr = "=30.0.0"`). Reconciled post-decode validator behavior (`validateGeneralizedTxSet`, `validateDecodedStructure`, exhaustive Rust enums): Step 2 SDK decode failures (including unknown inner discriminants rejected by the SDK) map conservatively to `sdk_decode_failure` (`invalid_input`), intentionally sacrificing distinguishing unknown inner discriminants rejected in Step 2 from malformed XDR; Step 3 valid-but-excluded variants (such as `validateGeneralizedTxSet` / `validateDecodedStructure` rejections) map to `out_of_projection_scope` (`unsupported_type`); Step 1 outer discriminants outside `{0, 1, 2}` and unmapped decoded structs map to `unknown_discriminant` (`unsupported_type`). Added explicit cross-SDK testability criteria for SDK decode failures versus post-decode validation failures in `Section 17.2`.
+  2. **Projection budget & `ComparisonReportV2` expansion (`Section 11`, `17.1`, `17.2`, `18`):** Clarified `MaxOperationProjectionBytes = 131072` (`128 KiB`) is a proposed per-projection ceiling; removed unverified numerical expansion estimates (`10x–25x`) while preserving structural expansion analysis across `field_comparisons` and `discrepancies` (`json.MarshalIndent` across 3–8 adapters) vs `MaxManifestBytes` (`1 MiB`); made worst-case serialized-size measurement and enforcement mandatory in Phase 9 Unit 2.
 - **Validation Commands & Outcomes:**
-  - `git diff --staged --check` on `151a054`: passed (`0` errors).
-  - ADR-003 structural & path validation (`219` lines): passed (all 6 inspected code paths verified present).
+  - `git diff --staged --check` on `4cb0f9c`: passed (`0` errors).
+  - ADR-003 structural & content validation (`221` lines): passed.
 
 ## 4. Remaining Uncertainties / Open Questions
 
