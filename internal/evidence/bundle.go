@@ -14,7 +14,6 @@ import (
 	"time"
 
 	"github.com/LedgerWorkbench/stellar-integrity-workbench/internal/adapter"
-	"github.com/LedgerWorkbench/stellar-integrity-workbench/internal/adapter/goingest"
 	"github.com/LedgerWorkbench/stellar-integrity-workbench/internal/assertion"
 	"github.com/LedgerWorkbench/stellar-integrity-workbench/internal/corpus"
 	"github.com/LedgerWorkbench/stellar-integrity-workbench/internal/domain"
@@ -363,20 +362,13 @@ func recalculateAndVerifyCompletedAssertions(input BuildInput, decodedResult *ad
 
 	var proj *domain.SemanticProjection
 	if decodedResult.SemanticProjection != nil {
-		var gp goingest.SemanticProjection
-		dec := json.NewDecoder(bytes.NewReader(*decodedResult.SemanticProjection))
-		dec.DisallowUnknownFields()
-		if err := dec.Decode(&gp); err != nil {
-			return fmt.Errorf("%w: decode go-ingest semantic_projection: %v", ErrInvalidBundleInput, err)
-		}
-		var extra any
-		if err := dec.Decode(&extra); err != io.EOF {
-			return fmt.Errorf("%w: trailing JSON in go-ingest semantic_projection", ErrInvalidBundleInput)
-		}
-		var err error
-		proj, err = assertion.ProjectionFromGoIngest(&gp)
+		sharedProj, err := adapter.ParseLedgerSemanticProjection(*decodedResult.SemanticProjection)
 		if err != nil {
-			return fmt.Errorf("%w: map go-ingest semantic_projection: %v", ErrInvalidBundleInput, err)
+			return fmt.Errorf("%w: parse semantic_projection: %v", ErrInvalidBundleInput, err)
+		}
+		proj, err = assertion.ProjectionFromShared(sharedProj)
+		if err != nil {
+			return fmt.Errorf("%w: map semantic_projection: %v", ErrInvalidBundleInput, err)
 		}
 	}
 

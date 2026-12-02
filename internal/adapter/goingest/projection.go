@@ -3,47 +3,27 @@ package goingest
 import (
 	"fmt"
 
+	"github.com/LedgerWorkbench/stellar-integrity-workbench/internal/adapter"
 	ingestledger "github.com/stellar/go-stellar-sdk/ingest/ledger"
 )
 
 const (
 	// ProjectionVersion is the schema version of the go-ingest semantic projection.
-	ProjectionVersion = "1"
+	ProjectionVersion = adapter.ProjectionVersion
 
 	// MaxProjectedTxHashes bounds the number of transaction hashes included in
 	// SemanticProjection.Transactions.Hashes to keep semantic outputs bounded.
-	MaxProjectedTxHashes = 256
+	MaxProjectedTxHashes = adapter.MaxProjectedTxHashes
 )
 
-// SemanticProjection is the typed, deterministic semantic summary extracted
-// from a decoded xdr.LedgerCloseMeta using official Stellar Go SDK accessors
-// and ingest/ledger helpers.
-type SemanticProjection struct {
-	ProjectionVersion string                 `json:"projection_version"`
-	XDRType           string                 `json:"xdr_type"`
-	OuterVariant      int32                  `json:"outer_variant"`
-	Ledger            LedgerProjection       `json:"ledger"`
-	Transactions      TransactionsProjection `json:"transactions"`
-}
+// SemanticProjection aliases the shared implementation-neutral projection contract.
+type SemanticProjection = adapter.LedgerSemanticProjection
 
-// LedgerProjection holds verified ledger-header metadata.
-type LedgerProjection struct {
-	Sequence           uint32 `json:"sequence"`
-	ProtocolVersion    uint32 `json:"protocol_version"`
-	CloseTimeUnix      int64  `json:"close_time_unix"`
-	LedgerHash         string `json:"ledger_hash"`
-	PreviousLedgerHash string `json:"previous_ledger_hash"`
-}
+// LedgerProjection aliases the shared ledger projection contract.
+type LedgerProjection = adapter.LedgerProjection
 
-// TransactionsProjection holds verified transaction counts and bounded
-// transaction hashes in processing order (matching TxProcessing[i]).
-type TransactionsProjection struct {
-	Total           uint32   `json:"total"`
-	Successful      uint32   `json:"successful"`
-	Failed          uint32   `json:"failed"`
-	Hashes          []string `json:"hashes"`
-	HashesTruncated bool     `json:"hashes_truncated"`
-}
+// TransactionsProjection aliases the shared transactions projection contract.
+type TransactionsProjection = adapter.TransactionsProjection
 
 // BuildSemanticProjection constructs a deterministic SemanticProjection from
 // a validated DecodedLedgerMeta using MaxProjectedTxHashes as the hash bound.

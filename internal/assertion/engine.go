@@ -8,7 +8,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/LedgerWorkbench/stellar-integrity-workbench/internal/adapter/goingest"
+	"github.com/LedgerWorkbench/stellar-integrity-workbench/internal/adapter"
 	"github.com/LedgerWorkbench/stellar-integrity-workbench/internal/domain"
 )
 
@@ -35,9 +35,9 @@ func GoIngestSupportedKinds() []domain.AssertionKind {
 	return domain.AllAssertionKinds()
 }
 
-// ProjectionFromGoIngest maps a Unit 5 goingest.SemanticProjection into the
+// ProjectionFromShared maps a shared adapter.LedgerSemanticProjection into the
 // domain.SemanticProjection contract used by the assertion engine.
-func ProjectionFromGoIngest(p *goingest.SemanticProjection) (*domain.SemanticProjection, error) {
+func ProjectionFromShared(p *adapter.LedgerSemanticProjection) (*domain.SemanticProjection, error) {
 	if p == nil {
 		return nil, nil
 	}
@@ -57,12 +57,12 @@ func ProjectionFromGoIngest(p *goingest.SemanticProjection) (*domain.SemanticPro
 
 	if p.Transactions.HashesTruncated {
 		if int64(len(p.Transactions.Hashes)) >= int64(p.Transactions.Total) {
-			return nil, fmt.Errorf("inconsistent Unit 5 projection: hashes_truncated is true but hash count %d >= total %d",
+			return nil, fmt.Errorf("inconsistent projection: hashes_truncated is true but hash count %d >= total %d",
 				len(p.Transactions.Hashes), p.Transactions.Total)
 		}
 	} else {
 		if int64(len(p.Transactions.Hashes)) != int64(p.Transactions.Total) {
-			return nil, fmt.Errorf("inconsistent Unit 5 projection: hashes_truncated is false but hash count %d != total %d",
+			return nil, fmt.Errorf("inconsistent projection: hashes_truncated is false but hash count %d != total %d",
 				len(p.Transactions.Hashes), p.Transactions.Total)
 		}
 	}
@@ -78,6 +78,12 @@ func ProjectionFromGoIngest(p *goingest.SemanticProjection) (*domain.SemanticPro
 		TransactionHashesTruncated: p.Transactions.HashesTruncated,
 		ProtocolVersion:            &proto,
 	}, nil
+}
+
+// ProjectionFromGoIngest maps a shared projection into domain.SemanticProjection.
+// Kept for compatibility with existing callers; delegates to ProjectionFromShared.
+func ProjectionFromGoIngest(p *adapter.LedgerSemanticProjection) (*domain.SemanticProjection, error) {
+	return ProjectionFromShared(p)
 }
 
 // Evaluate validates expectations and evaluation inputs, evaluates each

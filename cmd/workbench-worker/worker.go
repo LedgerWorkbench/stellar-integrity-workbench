@@ -1,11 +1,9 @@
 package main
 
 import (
-	"bytes"
 	"context"
 	"crypto/rand"
 	"encoding/hex"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -18,7 +16,6 @@ import (
 	"time"
 
 	"github.com/LedgerWorkbench/stellar-integrity-workbench/internal/adapter"
-	"github.com/LedgerWorkbench/stellar-integrity-workbench/internal/adapter/goingest"
 	"github.com/LedgerWorkbench/stellar-integrity-workbench/internal/assertion"
 	"github.com/LedgerWorkbench/stellar-integrity-workbench/internal/corpus"
 	"github.com/LedgerWorkbench/stellar-integrity-workbench/internal/domain"
@@ -288,29 +285,15 @@ func executeRun(ctx context.Context, cfg runConfig, logger *slog.Logger) ([]byte
 	// Step 5: Strictly decode semantic projection when non-null.
 	var domainProj *domain.SemanticProjection
 	if adapterOut.Result.SemanticProjection != nil {
-		var gp goingest.SemanticProjection
-		dec := json.NewDecoder(bytes.NewReader(*adapterOut.Result.SemanticProjection))
-		dec.DisallowUnknownFields()
-		if err := dec.Decode(&gp); err != nil {
+		sharedProj, err := adapter.ParseLedgerSemanticProjection(*adapterOut.Result.SemanticProjection)
+		if err != nil {
 			return failAndPersistEvidence(
 				cfg.OutputDir, domainCase, run, startedAt, verifiedInput, target, adapterOut,
 				exitAdapterError, "invalid_semantic_projection", "invalid_semantic_projection_and_evidence_failed",
 				"failed to decode adapter semantic_projection", err,
 			)
 		}
-		var extra any
-		if err := dec.Decode(&extra); err != io.EOF {
-			trailErr := err
-			if trailErr == nil {
-				trailErr = fmt.Errorf("trailing JSON value in semantic_projection")
-			}
-			return failAndPersistEvidence(
-				cfg.OutputDir, domainCase, run, startedAt, verifiedInput, target, adapterOut,
-				exitAdapterError, "invalid_semantic_projection", "invalid_semantic_projection_and_evidence_failed",
-				"trailing data in adapter semantic_projection", trailErr,
-			)
-		}
-		domainProj, err = assertion.ProjectionFromGoIngest(&gp)
+		domainProj, err = assertion.ProjectionFromShared(sharedProj)
 		if err != nil {
 			return failAndPersistEvidence(
 				cfg.OutputDir, domainCase, run, startedAt, verifiedInput, target, adapterOut,
