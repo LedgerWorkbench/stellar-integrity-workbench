@@ -94,7 +94,7 @@ func runCommand(ctx context.Context, args []string, stdout, stderr io.Writer, lo
 	fs.StringVar(&cfg.InputRoot, "input-root", "", "trusted local corpus-object root directory")
 	fs.StringVar(&cfg.InputObject, "input", "", "canonical corpus-relative object path")
 	fs.StringVar(&cfg.OutputDir, "output-dir", "", "existing output directory for evidence and reports")
-	fs.StringVar(&cfg.AdapterID, "adapter", adapter.AdapterIDGoIngest, "registered adapter ID to execute (go-ingest or js-xdr)")
+	fs.StringVar(&cfg.AdapterID, "adapter", adapter.AdapterIDGoIngest, "registered adapter ID to execute (go-ingest, js-xdr, or rust-xdr)")
 	fs.BoolVar(&cfg.JSONOutput, "json", false, "emit machine-readable JSON output to stdout")
 	fs.Int64Var(&cfg.TimeoutMs, "timeout-ms", adapter.DefaultTimeoutMs, "adapter execution timeout in milliseconds")
 	fs.Int64Var(&cfg.MaxInputBytes, "max-input-bytes", localfile.DefaultMaxBytes, "maximum allowed input bytes")
@@ -140,6 +140,7 @@ func compareCommand(ctx context.Context, args []string, stdout, stderr io.Writer
 	fs.StringVar(&cfg.InputRoot, "input-root", "", "trusted local corpus-object root directory")
 	fs.StringVar(&cfg.InputObject, "input", "", "canonical corpus-relative object path")
 	fs.StringVar(&cfg.OutputDir, "output-dir", "", "existing output directory for evidence and comparison reports")
+	fs.StringVar(&cfg.CompareAdapters, "adapters", "", "comma-separated registered adapter IDs to compare (default: go-ingest,js-xdr,rust-xdr)")
 	fs.BoolVar(&cfg.JSONOutput, "json", false, "emit machine-readable JSON output to stdout")
 	fs.Int64Var(&cfg.TimeoutMs, "timeout-ms", adapter.DefaultTimeoutMs, "adapter execution timeout in milliseconds")
 	fs.Int64Var(&cfg.MaxInputBytes, "max-input-bytes", localfile.DefaultMaxBytes, "maximum allowed input bytes")
@@ -208,7 +209,7 @@ func printUsage(w io.Writer) {
 
 Commands:
   run       Execute a local conformance or regression replay job
-  compare   Execute go-ingest and js-xdr against the same input and compare projections
+  compare   Execute allowlisted adapters against the same input and compare projections
   version   Print the worker version
   help      Show this help message
 
@@ -217,7 +218,8 @@ Run flags:
   --input-root        Trusted local corpus-object root directory (required)
   --input             Canonical corpus-relative object path (required)
   --output-dir        Existing output directory for evidence and reports (required)
-  --adapter           Registered adapter ID for run: go-ingest (default) or js-xdr
+  --adapter           Registered adapter ID for run: go-ingest (default), js-xdr, or rust-xdr
+  --adapters          Comma-separated registered adapter IDs for compare (default: all registered)
   --json              Emit machine-readable JSON output to stdout
   --timeout-ms        Adapter timeout in milliseconds (default: 30000)
   --max-input-bytes   Maximum allowed input size in bytes (default: 67108864)

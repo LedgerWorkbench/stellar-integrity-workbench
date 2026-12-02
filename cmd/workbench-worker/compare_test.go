@@ -323,7 +323,7 @@ func TestWorker_RunJSXDR(t *testing.T) {
 				OutputDir:         outDir,
 				AdapterID:         adapter.AdapterIDJSXDR,
 				JSONOutput:        true,
-				TimeoutMs:         15000,
+				TimeoutMs:         adapter.DefaultTimeoutMs,
 				MaxInputBytes:     adapter.MaxInputBytes,
 				MaxOutputBytes:    adapter.MaxOutputBytes,
 				adapterBinaryPath: testGoIngestBin,
@@ -461,7 +461,7 @@ func TestWorker_CompareParityAcrossXDRVariants(t *testing.T) {
 				InputObject:       relObjPath,
 				OutputDir:         outDir,
 				JSONOutput:        true,
-				TimeoutMs:         15000,
+				TimeoutMs:         adapter.DefaultTimeoutMs,
 				MaxInputBytes:     adapter.MaxInputBytes,
 				MaxOutputBytes:    adapter.MaxOutputBytes,
 				adapterBinaryPath: testGoIngestBin,
@@ -475,9 +475,9 @@ func TestWorker_CompareParityAcrossXDRVariants(t *testing.T) {
 				t.Fatalf("exitCode = %d, want %d", exitCode, exitOK)
 			}
 
-			report, err := evidence.DecodeAndValidateComparisonReport(cmpBytes)
+			report, err := evidence.DecodeAndValidateComparisonReportV2(cmpBytes)
 			if err != nil {
-				t.Fatalf("DecodeAndValidateComparisonReport: %v", err)
+				t.Fatalf("DecodeAndValidateComparisonReportV2: %v", err)
 			}
 			if report.Status != evidence.ComparisonStatusMatch {
 				t.Fatalf("status = %q, want %q (diffs=%v)", report.Status, evidence.ComparisonStatusMatch, report.Discrepancies)
@@ -485,15 +485,17 @@ func TestWorker_CompareParityAcrossXDRVariants(t *testing.T) {
 			if len(report.Discrepancies) != 0 {
 				t.Fatalf("discrepancies = %d, want 0", len(report.Discrepancies))
 			}
-			if len(report.Runs) != 2 {
-				t.Fatalf("runs = %d, want 2", len(report.Runs))
+			if len(report.Runs) != 3 {
+				t.Fatalf("runs = %d, want 3", len(report.Runs))
 			}
-			if report.Runs[0].ProjectionSHA256 == nil || report.Runs[1].ProjectionSHA256 == nil {
-				t.Fatalf("expected non-nil projection hashes")
-			}
-			if *report.Runs[0].ProjectionSHA256 != *report.Runs[1].ProjectionSHA256 {
-				t.Fatalf("canonical projection hash mismatch: go=%s js=%s",
-					*report.Runs[0].ProjectionSHA256, *report.Runs[1].ProjectionSHA256)
+			for i, r := range report.Runs {
+				if r.ProjectionSHA256 == nil {
+					t.Fatalf("run %d (%s) missing projection hash", i, r.AdapterID)
+				}
+				if *r.ProjectionSHA256 != *report.Runs[0].ProjectionSHA256 {
+					t.Fatalf("canonical projection hash mismatch: %s=%s vs %s=%s",
+						report.Runs[0].AdapterID, *report.Runs[0].ProjectionSHA256, r.AdapterID, *r.ProjectionSHA256)
+				}
 			}
 
 			if _, err := evidence.VerifyComparisonReport(outDir, report.ComparisonID); err != nil {
@@ -567,9 +569,9 @@ func TestWorker_CompareDetectsDeliberateDiscrepancy(t *testing.T) {
 		t.Fatalf("exitCode = %d, want %d", exitCode, exitAssertionFailure)
 	}
 
-	report, err := evidence.DecodeAndValidateComparisonReport(cmpBytes)
+	report, err := evidence.DecodeAndValidateComparisonReportV2(cmpBytes)
 	if err != nil {
-		t.Fatalf("DecodeAndValidateComparisonReport: %v", err)
+		t.Fatalf("DecodeAndValidateComparisonReportV2: %v", err)
 	}
 	if report.Status != evidence.ComparisonStatusMismatch {
 		t.Fatalf("status = %q, want %q", report.Status, evidence.ComparisonStatusMismatch)
@@ -621,9 +623,9 @@ func TestWorker_ComparePartialFailurePreservesSuccessEvidence(t *testing.T) {
 		t.Fatalf("exitCode = %d, want %d", exitCode, exitAdapterError)
 	}
 
-	report, err := evidence.DecodeAndValidateComparisonReport(cmpBytes)
+	report, err := evidence.DecodeAndValidateComparisonReportV2(cmpBytes)
 	if err != nil {
-		t.Fatalf("DecodeAndValidateComparisonReport: %v", err)
+		t.Fatalf("DecodeAndValidateComparisonReportV2: %v", err)
 	}
 	if report.Status != evidence.ComparisonStatusFailed {
 		t.Fatalf("status = %q, want %q", report.Status, evidence.ComparisonStatusFailed)
@@ -634,9 +636,119 @@ func TestWorker_ComparePartialFailurePreservesSuccessEvidence(t *testing.T) {
 	if report.Runs[1].RunState != domain.RunStateFailed {
 		t.Fatalf("js-xdr state = %q, want failed", report.Runs[1].RunState)
 	}
+	if report.Runs[2].RunState != domain.RunStateCompleted {
+		t.Fatalf("rust-xdr state = %q, want completed", report.Runs[2].RunState)
+	}
 	if _, err := evidence.VerifyBundle(outDir, report.Runs[0].RunID); err != nil {
 		t.Fatalf("VerifyBundle(go-ingest %s): %v", report.Runs[0].RunID, err)
 	}
+	if _, err := evidence.VerifyBundle(outDir, report.Runs[2].RunID); err != nil {
+		t.Fatalf("VerifyBundle(rust-xdr %s): %v", report.Runs[2].RunID, err)
+	}
+}
+
+func TestWorker_RunRustXDR(t *testing.T) {
+	variants := []struct {
+		name string
+		xdr  []byte
+		seq  uint32
+	}{
+		{name: "v0", xdr: makeSyntheticLedgerV0XDR(t, 100, 21), seq: 100},
+		{name: "v1", xdr: makeSyntheticLedgerV1WithCountsXDR(t, 101, 22, 3, true), seq: 101},
+		{name: "v2", xdr: makeSyntheticLedgerV2ParallelXDR(t, 102, 23), seq: 102},
+	}
+
+	for _, tc := range variants {
+		t.Run(tc.name, func(t *testing.T) {
+			manifestPath, inputRoot, relObjPath, outDir, _ := makeSyntheticCorpusAndManifest(t, tc.xdr, tc.seq)
+			cfg := runConfig{
+				ManifestPath:      manifestPath,
+				InputRoot:         inputRoot,
+				InputObject:       relObjPath,
+				OutputDir:         outDir,
+				AdapterID:         adapter.AdapterIDRustXDR,
+				JSONOutput:        true,
+				TimeoutMs:         adapter.DefaultTimeoutMs,
+				MaxInputBytes:     adapter.MaxInputBytes,
+				MaxOutputBytes:    adapter.MaxOutputBytes,
+				adapterBinaryPath: testGoIngestBin,
+			}
+
+			reportBytes, exitCode, err := executeRun(context.Background(), cfg, discardLogger())
+			if err != nil {
+				t.Fatalf("executeRun(rust-xdr) failed: %v", err)
+			}
+			if exitCode != exitOK {
+				t.Fatalf("exitCode = %d, want %d", exitCode, exitOK)
+			}
+
+			var rep evidence.Manifest
+			if err := json.Unmarshal(reportBytes, &rep); err != nil {
+				t.Fatalf("unmarshal report: %v", err)
+			}
+			if rep.Adapter.AdapterID != adapter.AdapterIDRustXDR {
+				t.Fatalf("adapter.adapter_id = %q, want %q", rep.Adapter.AdapterID, adapter.AdapterIDRustXDR)
+			}
+			if rep.Run.Outcome == nil || *rep.Run.Outcome != domain.RunOutcomePass {
+				t.Fatalf("outcome = %v, want pass", rep.Run.Outcome)
+			}
+			if _, err := evidence.VerifyBundle(outDir, rep.RunID); err != nil {
+				t.Fatalf("VerifyBundle(%s): %v", rep.RunID, err)
+			}
+		})
+	}
+}
+
+func TestWorker_CompareTwoWaySelectionAndUnknownAdapter(t *testing.T) {
+	xdrBytes := makeSyntheticLedgerV1WithCountsXDR(t, 100, 22, 1, false)
+	manifestPath, inputRoot, relObjPath, outDir, _ := makeSyntheticCorpusAndManifest(t, xdrBytes, 100)
+
+	for _, selection := range []string{"go-ingest,js-xdr", "go-ingest,rust-xdr"} {
+		t.Run(selection, func(t *testing.T) {
+			cfg := runConfig{
+				ManifestPath:      manifestPath,
+				InputRoot:         inputRoot,
+				InputObject:       relObjPath,
+				OutputDir:         outDir,
+				CompareAdapters:   selection,
+				JSONOutput:        true,
+				TimeoutMs:         adapter.DefaultTimeoutMs,
+				MaxInputBytes:     adapter.MaxInputBytes,
+				MaxOutputBytes:    adapter.MaxOutputBytes,
+				adapterBinaryPath: testGoIngestBin,
+			}
+			cmpBytes, exitCode, err := executeCompare(context.Background(), cfg, discardLogger())
+			if err != nil || exitCode != exitOK {
+				t.Fatalf("executeCompare(%s) failed: exitCode=%d err=%v", selection, exitCode, err)
+			}
+			rep, err := evidence.DecodeAndValidateComparisonReportV2(cmpBytes)
+			if err != nil {
+				t.Fatalf("DecodeAndValidateComparisonReportV2: %v", err)
+			}
+			if len(rep.Runs) != 2 || rep.Status != evidence.ComparisonStatusMatch {
+				t.Fatalf("unexpected 2-way result: runs=%d status=%s", len(rep.Runs), rep.Status)
+			}
+		})
+	}
+
+	t.Run("rejects_unknown_adapter_in_selection", func(t *testing.T) {
+		cfg := runConfig{
+			ManifestPath:      manifestPath,
+			InputRoot:         inputRoot,
+			InputObject:       relObjPath,
+			OutputDir:         outDir,
+			CompareAdapters:   "go-ingest,unknown-sdk",
+			JSONOutput:        true,
+			TimeoutMs:         15000,
+			MaxInputBytes:     adapter.MaxInputBytes,
+			MaxOutputBytes:    adapter.MaxOutputBytes,
+			adapterBinaryPath: testGoIngestBin,
+		}
+		_, exitCode, err := executeCompare(context.Background(), cfg, discardLogger())
+		if err == nil || exitCode != exitAdapterError {
+			t.Fatalf("expected exitAdapterError (%d), got exitCode=%d err=%v", exitAdapterError, exitCode, err)
+		}
+	})
 }
 
 func TestWorker_CompareSecurityCannotOverrideNodeOrEnv(t *testing.T) {
@@ -678,9 +790,9 @@ func TestWorker_CompareSecurityCannotOverrideNodeOrEnv(t *testing.T) {
 		t.Fatalf("workbench-worker compare with hostile NODE_OPTIONS failed: %v\nstdout: %s\nstderr: %s",
 			err, cmdStdout.String(), cmdStderr.String())
 	}
-	report, err := evidence.DecodeAndValidateComparisonReport(cmdStdout.Bytes())
+	report, err := evidence.DecodeAndValidateComparisonReportV2(cmdStdout.Bytes())
 	if err != nil {
-		t.Fatalf("DecodeAndValidateComparisonReport: %v\nstdout: %s", err, cmdStdout.String())
+		t.Fatalf("DecodeAndValidateComparisonReportV2: %v\nstdout: %s", err, cmdStdout.String())
 	}
 	if report.Status != evidence.ComparisonStatusMatch {
 		t.Fatalf("status = %q, want match", report.Status)

@@ -27,21 +27,23 @@ import (
 )
 
 type runConfig struct {
-	ManifestPath   string
-	InputRoot      string
-	InputObject    string
-	OutputDir      string
-	AdapterID      string
-	JSONOutput     bool
-	TimeoutMs      int64
-	MaxInputBytes  int64
-	MaxOutputBytes int64
+	ManifestPath    string
+	InputRoot       string
+	InputObject     string
+	OutputDir       string
+	AdapterID       string
+	CompareAdapters string
+	JSONOutput      bool
+	TimeoutMs       int64
+	MaxInputBytes   int64
+	MaxOutputBytes  int64
 
 	// Unexported overrides used only by in-process unit tests; CLI invocations
 	// resolve binaries and scripts from trusted startup locations.
 	adapterBinaryPath   string
 	nodeBinaryPath      string
 	jsAdapterScriptPath string
+	rustBinaryPath      string
 }
 
 type workerError struct {
@@ -77,7 +79,7 @@ func executeRun(ctx context.Context, cfg runConfig, logger *slog.Logger) ([]byte
 	if adapterID == "" {
 		adapterID = adapter.AdapterIDGoIngest
 	}
-	if adapterID != adapter.AdapterIDGoIngest && adapterID != adapter.AdapterIDJSXDR {
+	if adapterID != adapter.AdapterIDGoIngest && adapterID != adapter.AdapterIDJSXDR && adapterID != adapter.AdapterIDRustXDR {
 		return nil, exitAdapterError, &workerError{
 			ExitCode: exitAdapterError,
 			Code:     "unknown_adapter",
@@ -121,7 +123,7 @@ func executeRun(ctx context.Context, cfg runConfig, logger *slog.Logger) ([]byte
 	// Step 4: Execute allowlisted adapter via ProcessRunner.
 	run.State = domain.RunStateDecoding
 	adapter.Init()
-	reg, err := buildProductionRegistry(cfg, adapterID == adapter.AdapterIDJSXDR)
+	reg, err := buildProductionRegistry(cfg, adapterID == adapter.AdapterIDJSXDR, adapterID == adapter.AdapterIDRustXDR)
 	if err != nil {
 		return nil, exitAdapterError, &workerError{
 			ExitCode: exitAdapterError,
@@ -313,14 +315,34 @@ func executeCompare(ctx context.Context, cfg runConfig, logger *slog.Logger) ([]
 		}
 	}
 
+	adapterIDs, errCode, exitCode, err := resolveCompareAdapters(cfg.CompareAdapters)
+	if err != nil {
+		return nil, exitCode, &workerError{
+			ExitCode: exitCode,
+			Code:     errCode,
+			Message:  err.Error(),
+			Cause:    err,
+		}
+	}
+
 	domainCase, store, verifiedInput, exitCode, err := loadAndVerifyCaseAndInput(cfg, nil)
 	if err != nil {
 		return nil, exitCode, err
 	}
 	defer store.Close()
 
+	needJS, needRust := false, false
+	for _, id := range adapterIDs {
+		if id == adapter.AdapterIDJSXDR {
+			needJS = true
+		}
+		if id == adapter.AdapterIDRustXDR {
+			needRust = true
+		}
+	}
+
 	adapter.Init()
-	reg, err := buildProductionRegistry(cfg, true)
+	reg, err := buildProductionRegistry(cfg, needJS, needRust)
 	if err != nil {
 		return nil, exitAdapterError, &workerError{
 			ExitCode: exitAdapterError,
@@ -342,26 +364,58 @@ func executeCompare(ctx context.Context, cfg runConfig, logger *slog.Logger) ([]
 		}
 	}
 
-	goOutcome := runSingleAdapterForCompare(ctx, cfg, reg, runner, adapter.AdapterIDGoIngest, domainCase, verifiedInput)
-	jsOutcome := runSingleAdapterForCompare(ctx, cfg, reg, runner, adapter.AdapterIDJSXDR, domainCase, verifiedInput)
+	outcomes := make([]compareAdapterOutcome, 0, len(adapterIDs))
+	runRefs := make([]evidence.ComparisonRunRef, 0, len(adapterIDs))
+	allSucceeded := true
+	var succeededInputs []evidence.AdapterProjectionInput
+	for _, id := range adapterIDs {
+		out := runSingleAdapterForCompare(ctx, cfg, reg, runner, id, domainCase, verifiedInput)
+		outcomes = append(outcomes, out)
+		runRefs = append(runRefs, out.runRef)
+		if out.err != nil {
+			allSucceeded = false
+		} else {
+			succeededInputs = append(succeededInputs, evidence.AdapterProjectionInput{
+				AdapterID:  id,
+				Projection: out.sharedProj,
+			})
+		}
+	}
 
 	var (
 		status string
-		fields []evidence.FieldComparison
-		diffs  []evidence.Discrepancy
+		fields []evidence.MultiFieldComparison
+		diffs  []evidence.MultiDiscrepancy
 	)
-	if goOutcome.err == nil && jsOutcome.err == nil {
-		status, fields, diffs = evidence.CompareProjections(goOutcome.sharedProj, jsOutcome.sharedProj)
+	if allSucceeded {
+		var cmpErr error
+		status, fields, diffs, cmpErr = evidence.CompareProjectionsMulti(succeededInputs)
+		if cmpErr != nil {
+			return nil, exitInternalError, &workerError{
+				ExitCode: exitInternalError,
+				Code:     "comparison_failed",
+				Message:  "failed to compare adapter projections",
+				Cause:    cmpErr,
+			}
+		}
 	} else {
 		status = evidence.ComparisonStatusFailed
-		fields = []evidence.FieldComparison{
-			{Path: "$", Status: evidence.FieldUnavailable, GoValue: goOutcome.sharedProj, JSValue: jsOutcome.sharedProj},
+		if len(succeededInputs) >= evidence.MinComparisonAdapters {
+			_, fields, diffs, _ = evidence.CompareProjectionsMulti(succeededInputs)
+		} else {
+			vals := make(map[string]any, len(outcomes))
+			for _, o := range outcomes {
+				vals[o.runRef.AdapterID] = o.sharedProj
+			}
+			fields = []evidence.MultiFieldComparison{
+				{Path: "$", Status: evidence.FieldUnavailable, Values: vals},
+			}
+			diffs = []evidence.MultiDiscrepancy{}
 		}
-		diffs = []evidence.Discrepancy{}
 	}
 
-	report := &evidence.ComparisonReport{
-		SchemaVersion:  evidence.ComparisonSchemaVersion,
+	report := &evidence.ComparisonReportV2{
+		SchemaVersion:  evidence.ComparisonSchemaVersionV2,
 		ComparisonID:   comparisonID,
 		CaseID:         domainCase.CaseID,
 		Classification: domainCase.Classification,
@@ -373,7 +427,7 @@ func executeCompare(ctx context.Context, cfg runConfig, logger *slog.Logger) ([]
 			Format:     domainCase.Input.Format,
 			ObjectPath: domainCase.Input.ObjectPath,
 		},
-		Runs:             []evidence.ComparisonRunRef{goOutcome.runRef, jsOutcome.runRef},
+		Runs:             runRefs,
 		FieldComparisons: fields,
 		Discrepancies:    diffs,
 		Limitations: []string{
@@ -381,7 +435,7 @@ func executeCompare(ctx context.Context, cfg runConfig, logger *slog.Logger) ([]
 		},
 	}
 
-	cmpWrite, writeErr := evidence.WriteComparisonReport(cfg.OutputDir, report)
+	cmpWrite, writeErr := evidence.WriteComparisonReportV2(cfg.OutputDir, report)
 	if writeErr != nil {
 		if errors.Is(writeErr, reportsafety.ErrUnsafeReportContent) {
 			return nil, exitInputError, &workerError{
@@ -759,7 +813,40 @@ func loadAndVerifyCaseAndInput(cfg runConfig, run *domain.Run) (*domain.Case, *l
 	return domainCase, store, verifiedInput, exitOK, nil
 }
 
-func buildProductionRegistry(cfg runConfig, requireJS bool) (*adapter.Registry, error) {
+func resolveCompareAdapters(raw string) ([]string, string, int, error) {
+	if strings.TrimSpace(raw) == "" {
+		return []string{
+			adapter.AdapterIDGoIngest,
+			adapter.AdapterIDJSXDR,
+			adapter.AdapterIDRustXDR,
+		}, "", exitOK, nil
+	}
+	parts := strings.Split(raw, ",")
+	ids := make([]string, 0, len(parts))
+	seen := make(map[string]struct{}, len(parts))
+	for _, p := range parts {
+		id := strings.TrimSpace(p)
+		if id == "" {
+			return nil, "invalid_adapters", exitUsageError, fmt.Errorf("--adapters must not contain empty adapter IDs")
+		}
+		if id != adapter.AdapterIDGoIngest && id != adapter.AdapterIDJSXDR && id != adapter.AdapterIDRustXDR {
+			return nil, "unknown_adapter", exitAdapterError, fmt.Errorf("unsupported adapter ID %q", id)
+		}
+		if _, dup := seen[id]; dup {
+			return nil, "duplicate_adapter", exitUsageError, fmt.Errorf("duplicate adapter ID %q in --adapters", id)
+		}
+		seen[id] = struct{}{}
+		ids = append(ids, id)
+	}
+	if len(ids) < evidence.MinComparisonAdapters || len(ids) > evidence.MaxComparisonAdapters {
+		return nil, "invalid_adapter_count", exitUsageError, fmt.Errorf(
+			"--adapters requires between %d and %d adapters (got %d)",
+			evidence.MinComparisonAdapters, evidence.MaxComparisonAdapters, len(ids))
+	}
+	return ids, "", exitOK, nil
+}
+
+func buildProductionRegistry(cfg runConfig, requireJS, requireRust bool) (*adapter.Registry, error) {
 	adapterBin := cfg.adapterBinaryPath
 	if adapterBin == "" {
 		var err error
@@ -798,11 +885,45 @@ func buildProductionRegistry(cfg runConfig, requireJS bool) (*adapter.Registry, 
 		regCfg.JSSDKVersion = adapter.PinnedJSSDKVersion
 	}
 
+	if requireRust {
+		rustBin := cfg.rustBinaryPath
+		if rustBin == "" {
+			var err error
+			rustBin, err = resolveCoLocatedRustAdapterBinary()
+			if err != nil {
+				return nil, fmt.Errorf("locate rust-xdr-adapter binary: %w", err)
+			}
+		}
+		regCfg.RustXDRBinaryPath = rustBin
+		regCfg.RustXDRVersion = adapter.DefaultRustAdapterVersion
+		regCfg.RustSDKVersion = adapter.PinnedRustSDKVersion
+	}
+
 	return adapter.NewProductionRegistry(regCfg)
 }
 
 func resolveJSXDRScriptPath() (string, error) {
-	rel := filepath.Join("adapters", "js-xdr-adapter", "src", "index.js")
+	return resolveRepoRelativeFile(filepath.Join("adapters", "js-xdr-adapter", "src", "index.js"))
+}
+
+func resolveCoLocatedRustAdapterBinary() (string, error) {
+	binName := "rust-xdr-adapter"
+	if runtime.GOOS == "windows" {
+		binName += ".exe"
+	}
+	if exePath, err := os.Executable(); err == nil {
+		coLocated := filepath.Join(filepath.Dir(exePath), binName)
+		if info, err := os.Stat(coLocated); err == nil && info.Mode().IsRegular() {
+			return coLocated, nil
+		}
+	}
+	if relPath, err := resolveRepoRelativeFile(filepath.Join("adapters", "rust-xdr-adapter", "target", "release", binName)); err == nil {
+		return relPath, nil
+	}
+	return resolveRepoRelativeFile(filepath.Join("adapters", "rust-xdr-adapter", "target", "debug", binName))
+}
+
+func resolveRepoRelativeFile(rel string) (string, error) {
 	var startDirs []string
 	if exePath, err := os.Executable(); err == nil {
 		startDirs = append(startDirs, filepath.Dir(exePath))
