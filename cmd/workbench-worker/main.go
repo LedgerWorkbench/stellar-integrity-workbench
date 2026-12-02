@@ -71,6 +71,9 @@ func run(args []string, stdout, stderr io.Writer) int {
 	case "run":
 		return runCommand(ctx, args[1:], stdout, stderr, logger)
 
+	case "compare":
+		return compareCommand(ctx, args[1:], stdout, stderr, logger)
+
 	case "help", "-h", "--help":
 		printUsage(stdout)
 		return exitOK
@@ -91,6 +94,7 @@ func runCommand(ctx context.Context, args []string, stdout, stderr io.Writer, lo
 	fs.StringVar(&cfg.InputRoot, "input-root", "", "trusted local corpus-object root directory")
 	fs.StringVar(&cfg.InputObject, "input", "", "canonical corpus-relative object path")
 	fs.StringVar(&cfg.OutputDir, "output-dir", "", "existing output directory for evidence and reports")
+	fs.StringVar(&cfg.AdapterID, "adapter", adapter.AdapterIDGoIngest, "registered adapter ID to execute (go-ingest or js-xdr)")
 	fs.BoolVar(&cfg.JSONOutput, "json", false, "emit machine-readable JSON output to stdout")
 	fs.Int64Var(&cfg.TimeoutMs, "timeout-ms", adapter.DefaultTimeoutMs, "adapter execution timeout in milliseconds")
 	fs.Int64Var(&cfg.MaxInputBytes, "max-input-bytes", localfile.DefaultMaxBytes, "maximum allowed input bytes")
@@ -116,6 +120,51 @@ func runCommand(ctx context.Context, args []string, stdout, stderr io.Writer, lo
 	}
 
 	jsonReport, exitCode, err := executeRun(ctx, cfg, logger)
+	if err != nil {
+		logAndEmitWorkerError(ctx, logger, stdout, stderr, cfg.JSONOutput, exitCode, err)
+		return exitCode
+	}
+
+	if cfg.JSONOutput {
+		_, _ = stdout.Write(jsonReport)
+	}
+	return exitCode
+}
+
+func compareCommand(ctx context.Context, args []string, stdout, stderr io.Writer, logger *slog.Logger) int {
+	fs := flag.NewFlagSet("compare", flag.ContinueOnError)
+	fs.SetOutput(io.Discard)
+
+	var cfg runConfig
+	fs.StringVar(&cfg.ManifestPath, "manifest", "", "path to the local corpus manifest JSON file")
+	fs.StringVar(&cfg.InputRoot, "input-root", "", "trusted local corpus-object root directory")
+	fs.StringVar(&cfg.InputObject, "input", "", "canonical corpus-relative object path")
+	fs.StringVar(&cfg.OutputDir, "output-dir", "", "existing output directory for evidence and comparison reports")
+	fs.BoolVar(&cfg.JSONOutput, "json", false, "emit machine-readable JSON output to stdout")
+	fs.Int64Var(&cfg.TimeoutMs, "timeout-ms", adapter.DefaultTimeoutMs, "adapter execution timeout in milliseconds")
+	fs.Int64Var(&cfg.MaxInputBytes, "max-input-bytes", localfile.DefaultMaxBytes, "maximum allowed input bytes")
+	fs.Int64Var(&cfg.MaxOutputBytes, "max-output-bytes", adapter.DefaultMaxOutputBytes, "maximum allowed adapter stdout bytes")
+
+	if err := fs.Parse(args); err != nil {
+		if cfg.JSONOutput {
+			emitJSONError(stdout, "invalid_flags", "invalid command flags")
+		} else {
+			fmt.Fprintf(stderr, "error: %v\n", err)
+			printUsage(stderr)
+		}
+		return exitUsageError
+	}
+	if fs.NArg() > 0 {
+		if cfg.JSONOutput {
+			emitJSONError(stdout, "unexpected_arguments", "unexpected positional arguments")
+		} else {
+			fmt.Fprintf(stderr, "error: unexpected positional arguments: %v\n", fs.Args())
+			printUsage(stderr)
+		}
+		return exitUsageError
+	}
+
+	jsonReport, exitCode, err := executeCompare(ctx, cfg, logger)
 	if err != nil {
 		logAndEmitWorkerError(ctx, logger, stdout, stderr, cfg.JSONOutput, exitCode, err)
 		return exitCode
@@ -159,6 +208,7 @@ func printUsage(w io.Writer) {
 
 Commands:
   run       Execute a local conformance or regression replay job
+  compare   Execute go-ingest and js-xdr against the same input and compare projections
   version   Print the worker version
   help      Show this help message
 
@@ -167,6 +217,7 @@ Run flags:
   --input-root        Trusted local corpus-object root directory (required)
   --input             Canonical corpus-relative object path (required)
   --output-dir        Existing output directory for evidence and reports (required)
+  --adapter           Registered adapter ID for run: go-ingest (default) or js-xdr
   --json              Emit machine-readable JSON output to stdout
   --timeout-ms        Adapter timeout in milliseconds (default: 30000)
   --max-input-bytes   Maximum allowed input size in bytes (default: 67108864)

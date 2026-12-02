@@ -9,6 +9,7 @@ import (
 	"io"
 	"log/slog"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime"
 	"runtime/debug"
@@ -30,14 +31,17 @@ type runConfig struct {
 	InputRoot      string
 	InputObject    string
 	OutputDir      string
+	AdapterID      string
 	JSONOutput     bool
 	TimeoutMs      int64
 	MaxInputBytes  int64
 	MaxOutputBytes int64
 
-	// adapterBinaryPath is an unexported override used only by in-process unit
-	// tests; CLI invocations always resolve go-ingest-adapter from os.Executable().
-	adapterBinaryPath string
+	// Unexported overrides used only by in-process unit tests; CLI invocations
+	// resolve binaries and scripts from trusted startup locations.
+	adapterBinaryPath   string
+	nodeBinaryPath      string
+	jsAdapterScriptPath string
 }
 
 type workerError struct {
@@ -69,6 +73,18 @@ func executeRun(ctx context.Context, cfg runConfig, logger *slog.Logger) ([]byte
 		return nil, exitUsageError, err
 	}
 
+	adapterID := strings.TrimSpace(cfg.AdapterID)
+	if adapterID == "" {
+		adapterID = adapter.AdapterIDGoIngest
+	}
+	if adapterID != adapter.AdapterIDGoIngest && adapterID != adapter.AdapterIDJSXDR {
+		return nil, exitAdapterError, &workerError{
+			ExitCode: exitAdapterError,
+			Code:     "unknown_adapter",
+			Message:  fmt.Sprintf("unsupported adapter ID %q", adapterID),
+		}
+	}
+
 	if err := ctx.Err(); err != nil {
 		return nil, exitCancelled, &workerError{
 			ExitCode: exitCancelled,
@@ -91,131 +107,21 @@ func executeRun(ctx context.Context, cfg runConfig, logger *slog.Logger) ([]byte
 	startedAt := time.Now().UTC()
 	run := &domain.Run{
 		RunID:     runID,
-		AdapterID: adapter.AdapterIDGoIngest,
+		AdapterID: adapterID,
 		State:     domain.RunStateQueued,
 		StartedAt: startedAt,
 	}
 
-	// Verify output-dir exists and is a directory before doing work.
-	outInfo, err := os.Stat(cfg.OutputDir)
+	domainCase, store, verifiedInput, exitCode, err := loadAndVerifyCaseAndInput(cfg, run)
 	if err != nil {
-		return nil, exitInputError, &workerError{
-			ExitCode: exitInputError,
-			Code:     "output_dir_unavailable",
-			Message:  "output directory does not exist or cannot be accessed",
-			Cause:    err,
-		}
-	}
-	if !outInfo.IsDir() {
-		return nil, exitInputError, &workerError{
-			ExitCode: exitInputError,
-			Code:     "output_dir_not_directory",
-			Message:  "output-dir path must be a directory",
-		}
-	}
-
-	// Step 2: Load and validate corpus manifest.
-	run.State = domain.RunStateFetching
-	manifestBytes, err := readBoundedRegularFile(cfg.ManifestPath, evidence.MaxManifestBytes)
-	if err != nil {
-		return nil, exitInputError, &workerError{
-			ExitCode: exitInputError,
-			Code:     "manifest_load_failed",
-			Message:  "failed to load bounded corpus manifest",
-			Cause:    err,
-		}
-	}
-
-	if err := reportsafety.ValidateJSON(manifestBytes); err != nil {
-		return nil, exitInputError, &workerError{
-			ExitCode: exitInputError,
-			Code:     "unsafe_manifest_content",
-			Message:  "corpus manifest contains invalid JSON or disallowed sensitive content",
-			Cause:    err,
-		}
-	}
-
-	domainCase, _, err := corpus.ValidateManifestBytes(manifestBytes)
-	if err != nil {
-		return nil, exitInputError, &workerError{
-			ExitCode: exitInputError,
-			Code:     "manifest_validation_failed",
-			Message:  "corpus manifest validation failed",
-			Cause:    err,
-		}
-	}
-	run.CaseID = domainCase.CaseID
-
-	if err := corpus.ValidateObjectPath(cfg.InputObject); err != nil {
-		return nil, exitInputError, &workerError{
-			ExitCode: exitInputError,
-			Code:     "invalid_input_path",
-			Message:  "input object path is invalid",
-			Cause:    err,
-		}
-	}
-	if cfg.InputObject != domainCase.Input.ObjectPath {
-		return nil, exitInputError, &workerError{
-			ExitCode: exitInputError,
-			Code:     "input_path_mismatch",
-			Message:  "supplied --input does not match manifest input.object_path",
-		}
-	}
-	if domainCase.Input.Format != adapter.InputFormatLedgerCloseMeta {
-		return nil, exitAdapterError, &workerError{
-			ExitCode: exitAdapterError,
-			Code:     "unsupported_input_format",
-			Message:  fmt.Sprintf("unsupported input format %q", domainCase.Input.Format),
-		}
-	}
-
-	// Step 3: Verify original input via root-confined localfile.Store.
-	run.State = domain.RunStateVerifyingInput
-	store, err := localfile.NewStore(localfile.Config{
-		RootDir:  cfg.InputRoot,
-		MaxBytes: cfg.MaxInputBytes,
-	})
-	if err != nil {
-		return nil, exitInputError, &workerError{
-			ExitCode: exitInputError,
-			Code:     "input_store_init_failed",
-			Message:  "failed to initialize local corpus input store",
-			Cause:    err,
-		}
+		return nil, exitCode, err
 	}
 	defer store.Close()
 
-	verifiedInput, err := store.LoadAndVerifyInput(domainCase.Input)
-	if err != nil {
-		return nil, exitInputError, &workerError{
-			ExitCode: exitInputError,
-			Code:     "input_verification_failed",
-			Message:  "corpus input integrity verification failed",
-			Cause:    err,
-		}
-	}
-
-	// Step 4: Execute allowlisted go-ingest adapter via ProcessRunner.
+	// Step 4: Execute allowlisted adapter via ProcessRunner.
 	run.State = domain.RunStateDecoding
 	adapter.Init()
-	adapterBin := cfg.adapterBinaryPath
-	if adapterBin == "" {
-		adapterBin, err = resolveCoLocatedAdapterBinary()
-		if err != nil {
-			return nil, exitAdapterError, &workerError{
-				ExitCode: exitAdapterError,
-				Code:     "adapter_unavailable",
-				Message:  "failed to locate allowlisted go-ingest-adapter binary",
-				Cause:    err,
-			}
-		}
-	}
-
-	reg, err := adapter.NewProductionRegistry(adapter.ProductionRegistryConfig{
-		GoIngestBinaryPath: adapterBin,
-		GoIngestVersion:    adapter.DefaultGoAdapterVersion,
-		GoSDKVersion:       adapter.PinnedGoSDKVersion,
-	})
+	reg, err := buildProductionRegistry(cfg, adapterID == adapter.AdapterIDJSXDR)
 	if err != nil {
 		return nil, exitAdapterError, &workerError{
 			ExitCode: exitAdapterError,
@@ -224,6 +130,17 @@ func executeRun(ctx context.Context, cfg runConfig, logger *slog.Logger) ([]byte
 			Cause:    err,
 		}
 	}
+
+	spec, err := reg.Lookup(adapterID)
+	if err != nil {
+		return nil, exitAdapterError, &workerError{
+			ExitCode: exitAdapterError,
+			Code:     "unknown_adapter",
+			Message:  fmt.Sprintf("adapter %q is not registered", adapterID),
+			Cause:    err,
+		}
+	}
+	run.AdapterID = spec.ID
 
 	runner, err := adapter.NewProcessRunner(adapter.ProcessRunnerConfig{
 		Registry: reg,
@@ -238,9 +155,9 @@ func executeRun(ctx context.Context, cfg runConfig, logger *slog.Logger) ([]byte
 	}
 
 	target := adapter.RequestTarget{
-		AdapterID:      adapter.AdapterIDGoIngest,
-		AdapterVersion: adapter.DefaultGoAdapterVersion,
-		SDKVersion:     adapter.PinnedGoSDKVersion,
+		AdapterID:      spec.ID,
+		AdapterVersion: spec.Version,
+		SDKVersion:     spec.SDKVersion,
 	}
 
 	run.State = domain.RunStateProcessing
@@ -267,7 +184,7 @@ func executeRun(ctx context.Context, cfg runConfig, logger *slog.Logger) ([]byte
 			run.State = domain.RunStateFailed
 		}
 		return failAndPersistEvidence(
-			cfg.OutputDir, domainCase, run, startedAt, verifiedInput, target, nil,
+			cfg.OutputDir, domainCase, run, startedAt, verifiedInput, target, nil, spec.SupportedAssertions,
 			exitCode, errCode, "adapter_execution_and_evidence_failed",
 			"adapter execution did not complete", runErr,
 		)
@@ -275,7 +192,7 @@ func executeRun(ctx context.Context, cfg runConfig, logger *slog.Logger) ([]byte
 
 	if adapterOut.Result.Execution.Status != adapter.ExecutionStatusCompleted || adapterOut.ActualExitCode != 0 {
 		return failAndPersistEvidence(
-			cfg.OutputDir, domainCase, run, startedAt, verifiedInput, target, adapterOut,
+			cfg.OutputDir, domainCase, run, startedAt, verifiedInput, target, adapterOut, spec.SupportedAssertions,
 			exitAdapterError, "adapter_decode_failed", "adapter_decode_and_evidence_failed",
 			fmt.Sprintf("adapter reported execution status %q (exit code %d)", adapterOut.Result.Execution.Status, adapterOut.ActualExitCode),
 			nil,
@@ -288,7 +205,7 @@ func executeRun(ctx context.Context, cfg runConfig, logger *slog.Logger) ([]byte
 		sharedProj, err := adapter.ParseLedgerSemanticProjection(*adapterOut.Result.SemanticProjection)
 		if err != nil {
 			return failAndPersistEvidence(
-				cfg.OutputDir, domainCase, run, startedAt, verifiedInput, target, adapterOut,
+				cfg.OutputDir, domainCase, run, startedAt, verifiedInput, target, adapterOut, spec.SupportedAssertions,
 				exitAdapterError, "invalid_semantic_projection", "invalid_semantic_projection_and_evidence_failed",
 				"failed to decode adapter semantic_projection", err,
 			)
@@ -296,7 +213,7 @@ func executeRun(ctx context.Context, cfg runConfig, logger *slog.Logger) ([]byte
 		domainProj, err = assertion.ProjectionFromShared(sharedProj)
 		if err != nil {
 			return failAndPersistEvidence(
-				cfg.OutputDir, domainCase, run, startedAt, verifiedInput, target, adapterOut,
+				cfg.OutputDir, domainCase, run, startedAt, verifiedInput, target, adapterOut, spec.SupportedAssertions,
 				exitAdapterError, "invalid_semantic_projection", "invalid_semantic_projection_and_evidence_failed",
 				"adapter semantic_projection failed domain mapping", err,
 			)
@@ -307,17 +224,17 @@ func executeRun(ctx context.Context, cfg runConfig, logger *slog.Logger) ([]byte
 	run.State = domain.RunStateAsserting
 	evidenceRefs := []string{
 		"logical://input/sha256/" + verifiedInput.SHA256(),
-		"logical://adapter/go-ingest/semantic-projection/v1",
+		fmt.Sprintf("logical://adapter/%s/semantic-projection/v1", spec.ID),
 	}
 	eval, err := assertion.Evaluate(domainCase.Expectations, assertion.EvaluationInput{
 		Projection:          domainProj,
 		VerifiedInputSHA256: verifiedInput.SHA256(),
-		SupportedKinds:      assertion.GoIngestSupportedKinds(),
+		SupportedKinds:      spec.SupportedAssertions,
 		EvidenceRefs:        evidenceRefs,
 	})
 	if err != nil {
 		return failAndPersistEvidence(
-			cfg.OutputDir, domainCase, run, startedAt, verifiedInput, target, adapterOut,
+			cfg.OutputDir, domainCase, run, startedAt, verifiedInput, target, adapterOut, spec.SupportedAssertions,
 			exitInternalError, "assertion_evaluation_failed", "assertion_evaluation_and_evidence_failed",
 			"assertion evaluation failed", err,
 		)
@@ -334,14 +251,15 @@ func executeRun(ctx context.Context, cfg runConfig, logger *slog.Logger) ([]byte
 	run.Outcome = &outcome
 	run.CompletedAt = &completedAt
 
-	jsonReport, err := persistBundleAndReports(cfg.OutputDir, evidence.BuildInput{
-		Case:          domainCase,
-		Run:           run,
-		VerifiedInput: verifiedInput,
-		AdapterTarget: target,
-		AdapterOutput: adapterOut,
-		Assertions:    eval.Results,
-		Worker:        workerBuildMetadata(),
+	_, jsonReport, err := persistBundleAndReports(cfg.OutputDir, evidence.BuildInput{
+		Case:                    domainCase,
+		Run:                     run,
+		VerifiedInput:           verifiedInput,
+		AdapterTarget:           target,
+		AdapterOutput:           adapterOut,
+		Assertions:              eval.Results,
+		SupportedAssertionKinds: spec.SupportedAssertions,
+		Worker:                  workerBuildMetadata(),
 	})
 	if err != nil {
 		if errors.Is(err, reportsafety.ErrUnsafeReportContent) {
@@ -360,15 +278,553 @@ func executeRun(ctx context.Context, cfg runConfig, logger *slog.Logger) ([]byte
 		}
 	}
 
-	exitCode := outcomeToExitCode(outcome)
+	exitCode = outcomeToExitCode(outcome)
 	logger.InfoContext(ctx, "workbench-worker completed",
 		"run_id", runID,
+		"adapter_id", spec.ID,
 		"case_id", domainCase.CaseID,
 		"state", run.State,
 		"outcome", outcome,
 		"exit_code", exitCode,
 	)
 	return jsonReport, exitCode, nil
+}
+
+func executeCompare(ctx context.Context, cfg runConfig, logger *slog.Logger) ([]byte, int, error) {
+	if err := validateRunConfig(&cfg); err != nil {
+		return nil, exitUsageError, err
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, exitCancelled, &workerError{
+			ExitCode: exitCancelled,
+			Code:     "run_cancelled",
+			Message:  "comparison cancelled before execution started",
+			Cause:    err,
+		}
+	}
+
+	comparisonID, err := generatePrefixedID("cmp_")
+	if err != nil {
+		return nil, exitInternalError, &workerError{
+			ExitCode: exitInternalError,
+			Code:     "comparison_id_generation_failed",
+			Message:  "failed to generate comparison ID",
+			Cause:    err,
+		}
+	}
+
+	domainCase, store, verifiedInput, exitCode, err := loadAndVerifyCaseAndInput(cfg, nil)
+	if err != nil {
+		return nil, exitCode, err
+	}
+	defer store.Close()
+
+	adapter.Init()
+	reg, err := buildProductionRegistry(cfg, true)
+	if err != nil {
+		return nil, exitAdapterError, &workerError{
+			ExitCode: exitAdapterError,
+			Code:     "adapter_registry_failed",
+			Message:  "failed to initialize production adapter registry for comparison",
+			Cause:    err,
+		}
+	}
+
+	runner, err := adapter.NewProcessRunner(adapter.ProcessRunnerConfig{
+		Registry: reg,
+	})
+	if err != nil {
+		return nil, exitAdapterError, &workerError{
+			ExitCode: exitAdapterError,
+			Code:     "adapter_runner_failed",
+			Message:  "failed to initialize adapter process runner",
+			Cause:    err,
+		}
+	}
+
+	goOutcome := runSingleAdapterForCompare(ctx, cfg, reg, runner, adapter.AdapterIDGoIngest, domainCase, verifiedInput)
+	jsOutcome := runSingleAdapterForCompare(ctx, cfg, reg, runner, adapter.AdapterIDJSXDR, domainCase, verifiedInput)
+
+	var (
+		status string
+		fields []evidence.FieldComparison
+		diffs  []evidence.Discrepancy
+	)
+	if goOutcome.err == nil && jsOutcome.err == nil {
+		status, fields, diffs = evidence.CompareProjections(goOutcome.sharedProj, jsOutcome.sharedProj)
+	} else {
+		status = evidence.ComparisonStatusFailed
+		fields = []evidence.FieldComparison{
+			{Path: "$", Status: evidence.FieldUnavailable, GoValue: goOutcome.sharedProj, JSValue: jsOutcome.sharedProj},
+		}
+		diffs = []evidence.Discrepancy{}
+	}
+
+	report := &evidence.ComparisonReport{
+		SchemaVersion:  evidence.ComparisonSchemaVersion,
+		ComparisonID:   comparisonID,
+		CaseID:         domainCase.CaseID,
+		Classification: domainCase.Classification,
+		CreatedAt:      time.Now().UTC().Format(time.RFC3339Nano),
+		Status:         status,
+		Input: evidence.ComparisonInput{
+			SHA256:     verifiedInput.SHA256(),
+			ByteLength: verifiedInput.ByteLength(),
+			Format:     domainCase.Input.Format,
+			ObjectPath: domainCase.Input.ObjectPath,
+		},
+		Runs:             []evidence.ComparisonRunRef{goOutcome.runRef, jsOutcome.runRef},
+		FieldComparisons: fields,
+		Discrepancies:    diffs,
+		Limitations: []string{
+			"cross-SDK comparison evaluates LedgerSemanticProjection v1 fields; non-projected raw XDR fields are outside v1 projection scope",
+		},
+	}
+
+	cmpWrite, writeErr := evidence.WriteComparisonReport(cfg.OutputDir, report)
+	if writeErr != nil {
+		if errors.Is(writeErr, reportsafety.ErrUnsafeReportContent) {
+			return nil, exitInputError, &workerError{
+				ExitCode: exitInputError,
+				Code:     "unsafe_report_content",
+				Message:  "comparison report rejected due to disallowed sensitive content",
+				Cause:    writeErr,
+			}
+		}
+		return nil, exitInternalError, &workerError{
+			ExitCode: exitInternalError,
+			Code:     "comparison_report_failed",
+			Message:  "failed to write comparison report",
+			Cause:    writeErr,
+		}
+	}
+
+	cmpExit := exitOK
+	switch status {
+	case evidence.ComparisonStatusMatch:
+		cmpExit = exitOK
+	case evidence.ComparisonStatusMismatch:
+		cmpExit = exitAssertionFailure
+	case evidence.ComparisonStatusInconclusive:
+		cmpExit = exitInconclusive
+	case evidence.ComparisonStatusFailed:
+		if errors.Is(ctx.Err(), context.Canceled) {
+			cmpExit = exitCancelled
+		} else {
+			cmpExit = exitAdapterError
+		}
+	default:
+		cmpExit = exitInternalError
+	}
+
+	logger.InfoContext(ctx, "workbench-worker compare completed",
+		"comparison_id", comparisonID,
+		"case_id", domainCase.CaseID,
+		"status", status,
+		"discrepancies", len(diffs),
+		"exit_code", cmpExit,
+	)
+	return cmpWrite.JSONBytes, cmpExit, nil
+}
+
+type compareAdapterOutcome struct {
+	runRef     evidence.ComparisonRunRef
+	sharedProj *adapter.LedgerSemanticProjection
+	err        error
+}
+
+func runSingleAdapterForCompare(
+	ctx context.Context,
+	cfg runConfig,
+	reg *adapter.Registry,
+	runner *adapter.ProcessRunner,
+	adapterID string,
+	domainCase *domain.Case,
+	verifiedInput *localfile.VerifiedInput,
+) compareAdapterOutcome {
+	spec, err := reg.Lookup(adapterID)
+	if err != nil {
+		errCode := "unknown_adapter"
+		return compareAdapterOutcome{
+			runRef: evidence.ComparisonRunRef{
+				AdapterID: adapterID,
+				RunState:  domain.RunStateFailed,
+				ErrorCode: &errCode,
+			},
+			err: err,
+		}
+	}
+
+	runID, err := generateRunID()
+	if err != nil {
+		errCode := "run_id_generation_failed"
+		return compareAdapterOutcome{
+			runRef: evidence.ComparisonRunRef{
+				AdapterID:      spec.ID,
+				AdapterVersion: spec.Version,
+				SDKVersion:     spec.SDKVersion,
+				RunState:       domain.RunStateFailed,
+				ErrorCode:      &errCode,
+			},
+			err: err,
+		}
+	}
+
+	startedAt := time.Now().UTC()
+	run := &domain.Run{
+		RunID:     runID,
+		CaseID:    domainCase.CaseID,
+		AdapterID: spec.ID,
+		State:     domain.RunStateProcessing,
+		StartedAt: startedAt,
+	}
+	target := adapter.RequestTarget{
+		AdapterID:      spec.ID,
+		AdapterVersion: spec.Version,
+		SDKVersion:     spec.SDKVersion,
+	}
+
+	recordFailure := func(adapterOut *adapter.RunOutput, errCode, msg string, cause error) compareAdapterOutcome {
+		completedAt := time.Now().UTC()
+		if completedAt.Before(startedAt) {
+			completedAt = startedAt
+		}
+		if errors.Is(cause, adapter.ErrAdapterCancelled) || errors.Is(ctx.Err(), context.Canceled) {
+			run.State = domain.RunStateCancelled
+		} else {
+			run.State = domain.RunStateFailed
+		}
+		run.Outcome = nil
+		run.CompletedAt = &completedAt
+
+		var manifestSHA *string
+		if writeRes, _, persistErr := persistBundleAndReports(cfg.OutputDir, evidence.BuildInput{
+			Case:                    domainCase,
+			Run:                     run,
+			VerifiedInput:           verifiedInput,
+			AdapterTarget:           target,
+			AdapterOutput:           adapterOut,
+			SupportedAssertionKinds: spec.SupportedAssertions,
+			Worker:                  workerBuildMetadata(),
+		}); persistErr == nil && writeRes != nil {
+			sha := writeRes.ManifestSHA256
+			manifestSHA = &sha
+		}
+
+		var execStatus, decodeStatus *string
+		if adapterOut != nil && adapterOut.Result != nil {
+			es := adapterOut.Result.Execution.Status
+			execStatus = &es
+			if adapterOut.Result.Decode.Status != "" {
+				ds := adapterOut.Result.Decode.Status
+				decodeStatus = &ds
+			}
+		}
+
+		codeCopy := errCode
+		return compareAdapterOutcome{
+			runRef: evidence.ComparisonRunRef{
+				AdapterID:            spec.ID,
+				AdapterVersion:       spec.Version,
+				SDKVersion:           spec.SDKVersion,
+				RunID:                runID,
+				RunState:             run.State,
+				RunOutcome:           run.Outcome,
+				ExecutionStatus:      execStatus,
+				DecodeStatus:         decodeStatus,
+				BundleManifestSHA256: manifestSHA,
+				ErrorCode:            &codeCopy,
+			},
+			err: fmt.Errorf("%s: %w", msg, cause),
+		}
+	}
+
+	adapterOut, runErr := runner.Run(ctx, adapter.RunParams{
+		RunID:       runID,
+		CaseID:      domainCase.CaseID,
+		Operation:   adapter.OperationDecodeLedgerMeta,
+		InputFormat: domainCase.Input.Format,
+		Target:      target,
+		Limits: adapter.RequestLimits{
+			TimeoutMs:      cfg.TimeoutMs,
+			MaxInputBytes:  cfg.MaxInputBytes,
+			MaxOutputBytes: cfg.MaxOutputBytes,
+		},
+	}, verifiedInput)
+	if runErr != nil {
+		errCode := "adapter_execution_failed"
+		if errors.Is(runErr, adapter.ErrAdapterCancelled) || errors.Is(ctx.Err(), context.Canceled) {
+			errCode = "run_cancelled"
+		}
+		return recordFailure(nil, errCode, "adapter execution failed", runErr)
+	}
+
+	if adapterOut.Result.Execution.Status != adapter.ExecutionStatusCompleted || adapterOut.ActualExitCode != 0 {
+		return recordFailure(
+			adapterOut,
+			"adapter_decode_failed",
+			fmt.Sprintf("adapter reported execution status %q (exit code %d)", adapterOut.Result.Execution.Status, adapterOut.ActualExitCode),
+			errors.New("adapter execution did not complete successfully"),
+		)
+	}
+
+	var (
+		sharedProj *adapter.LedgerSemanticProjection
+		domainProj *domain.SemanticProjection
+		projSHA    *string
+	)
+	if adapterOut.Result.SemanticProjection != nil {
+		sharedProj, err = adapter.ParseLedgerSemanticProjection(*adapterOut.Result.SemanticProjection)
+		if err != nil {
+			return recordFailure(adapterOut, "invalid_semantic_projection", "failed to decode adapter semantic_projection", err)
+		}
+		hash, err := adapter.CanonicalProjectionHash(sharedProj)
+		if err != nil {
+			return recordFailure(adapterOut, "invalid_semantic_projection", "failed to hash adapter semantic_projection", err)
+		}
+		projSHA = &hash
+
+		domainProj, err = assertion.ProjectionFromShared(sharedProj)
+		if err != nil {
+			return recordFailure(adapterOut, "invalid_semantic_projection", "adapter semantic_projection failed domain mapping", err)
+		}
+	}
+
+	run.State = domain.RunStateAsserting
+	evidenceRefs := []string{
+		"logical://input/sha256/" + verifiedInput.SHA256(),
+		fmt.Sprintf("logical://adapter/%s/semantic-projection/v1", spec.ID),
+	}
+	eval, err := assertion.Evaluate(domainCase.Expectations, assertion.EvaluationInput{
+		Projection:          domainProj,
+		VerifiedInputSHA256: verifiedInput.SHA256(),
+		SupportedKinds:      spec.SupportedAssertions,
+		EvidenceRefs:        evidenceRefs,
+	})
+	if err != nil {
+		return recordFailure(adapterOut, "assertion_evaluation_failed", "assertion evaluation failed", err)
+	}
+
+	completedAt := time.Now().UTC()
+	if completedAt.Before(startedAt) {
+		completedAt = startedAt
+	}
+	outcome := eval.Outcome
+	run.State = domain.RunStateCompleted
+	run.Outcome = &outcome
+	run.CompletedAt = &completedAt
+
+	writeRes, _, err := persistBundleAndReports(cfg.OutputDir, evidence.BuildInput{
+		Case:                    domainCase,
+		Run:                     run,
+		VerifiedInput:           verifiedInput,
+		AdapterTarget:           target,
+		AdapterOutput:           adapterOut,
+		Assertions:              eval.Results,
+		SupportedAssertionKinds: spec.SupportedAssertions,
+		Worker:                  workerBuildMetadata(),
+	})
+	if err != nil {
+		return recordFailure(adapterOut, "evidence_or_report_failed", "failed to persist evidence bundle", err)
+	}
+
+	execStatus := adapterOut.Result.Execution.Status
+	var decodeStatus *string
+	if adapterOut.Result.Decode.Status != "" {
+		ds := adapterOut.Result.Decode.Status
+		decodeStatus = &ds
+	}
+	manifestSHA := writeRes.ManifestSHA256
+
+	return compareAdapterOutcome{
+		runRef: evidence.ComparisonRunRef{
+			AdapterID:            spec.ID,
+			AdapterVersion:       spec.Version,
+			SDKVersion:           spec.SDKVersion,
+			RunID:                runID,
+			RunState:             run.State,
+			RunOutcome:           run.Outcome,
+			ExecutionStatus:      &execStatus,
+			DecodeStatus:         decodeStatus,
+			ProjectionSHA256:     projSHA,
+			BundleManifestSHA256: &manifestSHA,
+		},
+		sharedProj: sharedProj,
+	}
+}
+
+func loadAndVerifyCaseAndInput(cfg runConfig, run *domain.Run) (*domain.Case, *localfile.Store, *localfile.VerifiedInput, int, error) {
+	// Verify output-dir exists and is a directory before doing work.
+	outInfo, err := os.Stat(cfg.OutputDir)
+	if err != nil {
+		return nil, nil, nil, exitInputError, &workerError{
+			ExitCode: exitInputError,
+			Code:     "output_dir_unavailable",
+			Message:  "output directory does not exist or cannot be accessed",
+			Cause:    err,
+		}
+	}
+	if !outInfo.IsDir() {
+		return nil, nil, nil, exitInputError, &workerError{
+			ExitCode: exitInputError,
+			Code:     "output_dir_not_directory",
+			Message:  "output-dir path must be a directory",
+		}
+	}
+
+	if run != nil {
+		run.State = domain.RunStateFetching
+	}
+	manifestBytes, err := readBoundedRegularFile(cfg.ManifestPath, evidence.MaxManifestBytes)
+	if err != nil {
+		return nil, nil, nil, exitInputError, &workerError{
+			ExitCode: exitInputError,
+			Code:     "manifest_load_failed",
+			Message:  "failed to load bounded corpus manifest",
+			Cause:    err,
+		}
+	}
+
+	if err := reportsafety.ValidateJSON(manifestBytes); err != nil {
+		return nil, nil, nil, exitInputError, &workerError{
+			ExitCode: exitInputError,
+			Code:     "unsafe_manifest_content",
+			Message:  "corpus manifest contains invalid JSON or disallowed sensitive content",
+			Cause:    err,
+		}
+	}
+
+	domainCase, _, err := corpus.ValidateManifestBytes(manifestBytes)
+	if err != nil {
+		return nil, nil, nil, exitInputError, &workerError{
+			ExitCode: exitInputError,
+			Code:     "manifest_validation_failed",
+			Message:  "corpus manifest validation failed",
+			Cause:    err,
+		}
+	}
+	if run != nil {
+		run.CaseID = domainCase.CaseID
+	}
+
+	if err := corpus.ValidateObjectPath(cfg.InputObject); err != nil {
+		return nil, nil, nil, exitInputError, &workerError{
+			ExitCode: exitInputError,
+			Code:     "invalid_input_path",
+			Message:  "input object path is invalid",
+			Cause:    err,
+		}
+	}
+	if cfg.InputObject != domainCase.Input.ObjectPath {
+		return nil, nil, nil, exitInputError, &workerError{
+			ExitCode: exitInputError,
+			Code:     "input_path_mismatch",
+			Message:  "supplied --input does not match manifest input.object_path",
+		}
+	}
+	if domainCase.Input.Format != adapter.InputFormatLedgerCloseMeta {
+		return nil, nil, nil, exitAdapterError, &workerError{
+			ExitCode: exitAdapterError,
+			Code:     "unsupported_input_format",
+			Message:  fmt.Sprintf("unsupported input format %q", domainCase.Input.Format),
+		}
+	}
+
+	if run != nil {
+		run.State = domain.RunStateVerifyingInput
+	}
+	store, err := localfile.NewStore(localfile.Config{
+		RootDir:  cfg.InputRoot,
+		MaxBytes: cfg.MaxInputBytes,
+	})
+	if err != nil {
+		return nil, nil, nil, exitInputError, &workerError{
+			ExitCode: exitInputError,
+			Code:     "input_store_init_failed",
+			Message:  "failed to initialize local corpus input store",
+			Cause:    err,
+		}
+	}
+
+	verifiedInput, err := store.LoadAndVerifyInput(domainCase.Input)
+	if err != nil {
+		_ = store.Close()
+		return nil, nil, nil, exitInputError, &workerError{
+			ExitCode: exitInputError,
+			Code:     "input_verification_failed",
+			Message:  "corpus input integrity verification failed",
+			Cause:    err,
+		}
+	}
+	return domainCase, store, verifiedInput, exitOK, nil
+}
+
+func buildProductionRegistry(cfg runConfig, requireJS bool) (*adapter.Registry, error) {
+	adapterBin := cfg.adapterBinaryPath
+	if adapterBin == "" {
+		var err error
+		adapterBin, err = resolveCoLocatedAdapterBinary()
+		if err != nil {
+			return nil, fmt.Errorf("locate go-ingest-adapter binary: %w", err)
+		}
+	}
+
+	regCfg := adapter.ProductionRegistryConfig{
+		GoIngestBinaryPath: adapterBin,
+		GoIngestVersion:    adapter.DefaultGoAdapterVersion,
+		GoSDKVersion:       adapter.PinnedGoSDKVersion,
+	}
+
+	if requireJS {
+		nodeBin := cfg.nodeBinaryPath
+		if nodeBin == "" {
+			var err error
+			nodeBin, err = exec.LookPath("node")
+			if err != nil {
+				return nil, fmt.Errorf("locate node executable: %w", err)
+			}
+		}
+		jsScript := cfg.jsAdapterScriptPath
+		if jsScript == "" {
+			var err error
+			jsScript, err = resolveJSXDRScriptPath()
+			if err != nil {
+				return nil, fmt.Errorf("locate js-xdr-adapter script: %w", err)
+			}
+		}
+		regCfg.NodeBinaryPath = nodeBin
+		regCfg.JSXDRScriptPath = jsScript
+		regCfg.JSXDRVersion = adapter.DefaultJSAdapterVersion
+		regCfg.JSSDKVersion = adapter.PinnedJSSDKVersion
+	}
+
+	return adapter.NewProductionRegistry(regCfg)
+}
+
+func resolveJSXDRScriptPath() (string, error) {
+	rel := filepath.Join("adapters", "js-xdr-adapter", "src", "index.js")
+	var startDirs []string
+	if exePath, err := os.Executable(); err == nil {
+		startDirs = append(startDirs, filepath.Dir(exePath))
+	}
+	if wd, err := os.Getwd(); err == nil {
+		startDirs = append(startDirs, wd)
+	}
+	for _, start := range startDirs {
+		dir := filepath.Clean(start)
+		for {
+			candidate := filepath.Join(dir, rel)
+			if info, err := os.Stat(candidate); err == nil && info.Mode().IsRegular() {
+				return candidate, nil
+			}
+			parent := filepath.Dir(dir)
+			if parent == dir {
+				break
+			}
+			dir = parent
+		}
+	}
+	return "", fmt.Errorf("unable to locate %s from executable or working directory", rel)
 }
 
 func failAndPersistEvidence(
@@ -379,6 +835,7 @@ func failAndPersistEvidence(
 	verifiedInput *localfile.VerifiedInput,
 	target adapter.RequestTarget,
 	adapterOut *adapter.RunOutput,
+	supportedKinds []domain.AssertionKind,
 	exitCode int,
 	errCode string,
 	persistFailCode string,
@@ -395,13 +852,14 @@ func failAndPersistEvidence(
 	run.Outcome = nil
 	run.CompletedAt = &completedAt
 
-	if _, persistErr := persistBundleAndReports(outputDir, evidence.BuildInput{
-		Case:          domainCase,
-		Run:           run,
-		VerifiedInput: verifiedInput,
-		AdapterTarget: target,
-		AdapterOutput: adapterOut,
-		Worker:        workerBuildMetadata(),
+	if _, _, persistErr := persistBundleAndReports(outputDir, evidence.BuildInput{
+		Case:                    domainCase,
+		Run:                     run,
+		VerifiedInput:           verifiedInput,
+		AdapterTarget:           target,
+		AdapterOutput:           adapterOut,
+		SupportedAssertionKinds: supportedKinds,
+		Worker:                  workerBuildMetadata(),
 	}); persistErr != nil {
 		combinedCause := persistErr
 		if cause != nil {
@@ -431,24 +889,24 @@ func failAndPersistEvidence(
 	}
 }
 
-func persistBundleAndReports(outputDir string, input evidence.BuildInput) ([]byte, error) {
+func persistBundleAndReports(outputDir string, input evidence.BuildInput) (*evidence.WriteResult, []byte, error) {
 	writeRes, err := evidence.WriteBundle(outputDir, input)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 
 	jsonBytes, err := reporting.RenderJSON(writeRes.Manifest)
 	if err != nil {
-		return nil, fmt.Errorf("render JSON report: %w", err)
+		return nil, nil, fmt.Errorf("render JSON report: %w", err)
 	}
 	mdBytes, err := reporting.RenderMarkdown(writeRes.Manifest)
 	if err != nil {
-		return nil, fmt.Errorf("render Markdown report: %w", err)
+		return nil, nil, fmt.Errorf("render Markdown report: %w", err)
 	}
 
 	outRoot, err := os.OpenRoot(filepath.Clean(outputDir))
 	if err != nil {
-		return nil, fmt.Errorf("open output directory: %w", err)
+		return nil, nil, fmt.Errorf("open output directory: %w", err)
 	}
 	defer outRoot.Close()
 
@@ -456,14 +914,14 @@ func persistBundleAndReports(outputDir string, input evidence.BuildInput) ([]byt
 	mdName := writeRes.Manifest.RunID + ".md"
 
 	if err := writeExclusiveReport(outRoot, jsonName, jsonBytes); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	if err := writeExclusiveReport(outRoot, mdName, mdBytes); err != nil {
 		_ = outRoot.Remove(jsonName)
-		return nil, err
+		return nil, nil, err
 	}
 
-	return jsonBytes, nil
+	return writeRes, jsonBytes, nil
 }
 
 func writeExclusiveReport(outRoot *os.Root, name string, data []byte) error {
@@ -542,11 +1000,15 @@ func validateRunConfig(cfg *runConfig) error {
 }
 
 func generateRunID() (string, error) {
+	return generatePrefixedID("run_")
+}
+
+func generatePrefixedID(prefix string) (string, error) {
 	var raw [16]byte
 	if _, err := rand.Read(raw[:]); err != nil {
 		return "", err
 	}
-	return "run_" + hex.EncodeToString(raw[:]), nil
+	return prefix + hex.EncodeToString(raw[:]), nil
 }
 
 func resolveCoLocatedAdapterBinary() (string, error) {
