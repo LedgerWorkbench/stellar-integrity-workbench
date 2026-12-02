@@ -103,7 +103,6 @@ pub struct DecodeInfo {
 
 #[derive(Debug, Clone, Serialize)]
 pub struct Diagnostic {
-    pub level: String,
     pub stage: String,
     pub code: String,
     pub message: String,
@@ -545,7 +544,6 @@ pub fn build_error_result(
         },
         semantic_projection: None,
         diagnostics: vec![Diagnostic {
-            level: "error".to_string(),
             stage: err.stage.to_string(),
             code: err.code.to_string(),
             message: err.message.clone(),
