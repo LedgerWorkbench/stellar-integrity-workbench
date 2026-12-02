@@ -39,6 +39,28 @@
 | `007cf81` | `feat(worker): integrate rust-xdr and multi-way comparison` |
 | `fd2d115` | `test(conformance): verify three-way ledger 65695102 parity` |
 | `0c6c59c` | `ci: verify Rust XDR adapter and three-way conformance` |
+| `7dbdf3b` | `test(adapter): use 30s timeout for Node.js cold start under race detector` |
+
+### Add this verification record
+
+**Current-head GitHub Actions verification**
+
+- Workflow: Core Engine CI, run #12.
+- Commit: `7dbdf3bdb0bbd9c826652942cd3bc5cc242eaf2c`.
+- Runner: Ubuntu 24.04.
+- Result: SUCCESS.
+- JavaScript adapter checks and tests: passed.
+- Rust formatting, checks, tests and release build: passed.
+- Go module verification, formatting, vet and build: passed.
+- Go unit and integration tests: passed.
+- `go test -race ./... -count=1`: passed.
+- All 13 verification steps completed successfully.
+
+The earlier manual clean-clone attempt's original logs are unavailable. The successful current-head GitHub Actions run provides fresh-checkout verification after the timeout adjustment.
+
+### Phase 8 closure status
+
+Phase 8 implementation and current-head CI verification are complete. The remaining task is governance review and merge approval. Phase 9 must not begin implementation until its architecture decision, ADR-003, has been reviewed and accepted.
 
 ## 3. Verification Results
 
