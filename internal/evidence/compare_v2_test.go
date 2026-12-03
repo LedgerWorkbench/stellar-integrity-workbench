@@ -179,6 +179,10 @@ func TestWriteAndVerifyComparisonReportV2_AndValidationChecks(t *testing.T) {
 		Classification: wrGo.Manifest.Classification,
 		CreatedAt:      end.UTC().Format(time.RFC3339),
 		Status:         status,
+		ComparisonContext: &evidence.ComparisonContext{
+			Operation:         adapter.OperationDecodeLedgerMeta,
+			ProjectionVersion: adapter.ProjectionVersion,
+		},
 		Input: evidence.ComparisonInput{
 			SHA256:     wrGo.Manifest.Input.SHA256,
 			ByteLength: wrGo.Manifest.Input.ByteLength,
@@ -237,5 +241,34 @@ func TestWriteAndVerifyComparisonReportV2_AndValidationChecks(t *testing.T) {
 			t.Fatalf("expected ErrInvalidBundleInput for input digest mismatch, got %v", err)
 		}
 		_ = filepath.Join(evRoot, "cmp_v2_bad_digest.json")
+	})
+
+	t.Run("rejects_missing_and_invalid_comparison_context", func(t *testing.T) {
+		noCtx := *report
+		noCtx.ComparisonID = "cmp_v2_no_ctx"
+		noCtx.ComparisonContext = nil
+		if _, err := evidence.WriteComparisonReportV2(evRoot, &noCtx); !errors.Is(err, evidence.ErrInvalidBundleInput) {
+			t.Fatalf("expected ErrInvalidBundleInput for nil comparison_context, got %v", err)
+		}
+
+		badPair := *report
+		badPair.ComparisonID = "cmp_v2_bad_ctx_pair"
+		badPair.ComparisonContext = &evidence.ComparisonContext{
+			Operation:         adapter.OperationDecodeLedgerMeta,
+			ProjectionVersion: adapter.OperationProjectionVersion,
+		}
+		if _, err := evidence.WriteComparisonReportV2(evRoot, &badPair); !errors.Is(err, evidence.ErrInvalidBundleInput) {
+			t.Fatalf("expected ErrInvalidBundleInput for mismatched comparison_context, got %v", err)
+		}
+
+		badOp := *report
+		badOp.ComparisonID = "cmp_v2_bad_ctx_op"
+		badOp.ComparisonContext = &evidence.ComparisonContext{
+			Operation:         "unknown_op",
+			ProjectionVersion: adapter.ProjectionVersion,
+		}
+		if _, err := evidence.WriteComparisonReportV2(evRoot, &badOp); !errors.Is(err, evidence.ErrInvalidBundleInput) {
+			t.Fatalf("expected ErrInvalidBundleInput for unknown comparison_context.operation, got %v", err)
+		}
 	})
 }

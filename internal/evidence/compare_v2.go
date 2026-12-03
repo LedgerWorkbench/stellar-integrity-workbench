@@ -380,6 +380,9 @@ func WriteComparisonReportV2(outputDir string, report *ComparisonReportV2) (*Com
 	if err := corpus.ValidateObjectPath(report.Input.ObjectPath); err != nil {
 		return nil, fmt.Errorf("%w: invalid input object_path: %v", ErrInvalidBundleInput, err)
 	}
+	if report.ComparisonContext == nil {
+		return nil, fmt.Errorf("%w: comparison_context is required", ErrInvalidBundleInput)
+	}
 	if err := validateComparisonContext(report.ComparisonContext); err != nil {
 		return nil, fmt.Errorf("%w: %v", ErrInvalidBundleInput, err)
 	}
