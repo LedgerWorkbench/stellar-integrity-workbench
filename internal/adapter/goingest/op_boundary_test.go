@@ -147,29 +147,31 @@ func makeBoundaryLCM(t *testing.T, outerV int32, count int) *DecodedLedgerMeta {
 
 func TestBuildOperationProjection_BoundedTxCountBeforeSummaryTraversal(t *testing.T) {
 	for _, outerV := range []int32{0, 1, 2} {
-		// Exactly 32 transactions: accepted, and summary traversal runs once.
-		traversalCalls := 0
-		onOperationSummaryTraversal = func() { traversalCalls++ }
+		// Exactly 32 transactions: accepted, and both summary and tx_processing traversals run once.
+		summaryCalls := 0
+		procCalls := 0
+		obs := &opProjectionObserver{
+			onSummaryStart:      func() { summaryCalls++ },
+			onTxProcessingStart: func() { procCalls++ },
+		}
 		decoded32 := makeBoundaryLCM(t, outerV, adapter.MaxProjectedOperationTxs)
-		proj32, err := BuildOperationProjection(decoded32)
-		onOperationSummaryTraversal = nil
+		proj32, err := buildOperationProjectionWithObserver(decoded32, obs)
 		if err != nil {
 			t.Fatalf("V%d count=32 failed unexpectedly: %v", outerV, err)
 		}
-		if traversalCalls != 1 {
-			t.Fatalf("V%d count=32 expected 1 summary traversal, got %d", outerV, traversalCalls)
+		if summaryCalls != 1 || procCalls != 1 {
+			t.Fatalf("V%d count=32 expected summary=1 proc=1, got summary=%d proc=%d", outerV, summaryCalls, procCalls)
 		}
 		if proj32.TxSetSummary.EnvelopeCount != 32 || len(proj32.TxProcessing) != 32 {
 			t.Fatalf("V%d count=32 unexpected counts: env=%d proc=%d",
 				outerV, proj32.TxSetSummary.EnvelopeCount, len(proj32.TxProcessing))
 		}
 
-		// 33 transactions: rejected BEFORE operation-summary traversal.
-		traversalCalls = 0
-		onOperationSummaryTraversal = func() { traversalCalls++ }
+		// 33 transactions: rejected BEFORE operation-summary traversal and tx_processing projection.
+		summaryCalls = 0
+		procCalls = 0
 		decoded33 := makeBoundaryLCM(t, outerV, adapter.MaxProjectedOperationTxs+1)
-		_, err = BuildOperationProjection(decoded33)
-		onOperationSummaryTraversal = nil
+		_, err = buildOperationProjectionWithObserver(decoded33, obs)
 		if !errors.Is(err, ErrProjectionLimitExceeded) {
 			t.Fatalf("V%d count=33 expected ErrProjectionLimitExceeded, got %v", outerV, err)
 		}
@@ -177,8 +179,27 @@ func TestBuildOperationProjection_BoundedTxCountBeforeSummaryTraversal(t *testin
 		if !errors.As(err, &ge) || ge.Code != "projection_limit_exceeded" {
 			t.Fatalf("V%d count=33 expected code projection_limit_exceeded, got %v", outerV, err)
 		}
-		if traversalCalls != 0 {
-			t.Fatalf("V%d count=33 traversed summary %d times; expected 0 (early rejection)", outerV, traversalCalls)
+		if summaryCalls != 0 || procCalls != 0 {
+			t.Fatalf("V%d count=33 expected summary=0 proc=0 (early rejection), got summary=%d proc=%d",
+				outerV, summaryCalls, procCalls)
+		}
+
+		// Direct buildTxProcessingEntries check: 32 accepted, 33 rejected before allocating or projecting entries.
+		procCalls = 0
+		if entries32, err := buildTxProcessingEntries(&decoded32.Meta, obs); err != nil || len(entries32) != 32 || procCalls != 1 {
+			t.Fatalf("V%d buildTxProcessingEntries(32) failed: err=%v len=%d procCalls=%d",
+				outerV, err, len(entries32), procCalls)
+		}
+		procCalls = 0
+		_, err = buildTxProcessingEntries(&decoded33.Meta, obs)
+		if !errors.Is(err, ErrProjectionLimitExceeded) {
+			t.Fatalf("V%d buildTxProcessingEntries(33) expected ErrProjectionLimitExceeded, got %v", outerV, err)
+		}
+		if !errors.As(err, &ge) || ge.Code != "projection_limit_exceeded" {
+			t.Fatalf("V%d buildTxProcessingEntries(33) expected code projection_limit_exceeded, got %v", outerV, err)
+		}
+		if procCalls != 0 {
+			t.Fatalf("V%d buildTxProcessingEntries(33) entered projection %d times; expected 0", outerV, procCalls)
 		}
 	}
 }

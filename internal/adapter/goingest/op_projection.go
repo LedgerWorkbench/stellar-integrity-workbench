@@ -7,13 +7,18 @@ import (
 	"github.com/stellar/go-stellar-sdk/xdr"
 )
 
-// onOperationSummaryTraversal is an optional test seam invoked only when
-// buildTxSetSummary begins traversing envelopes after bounded count checks pass.
-var onOperationSummaryTraversal func()
+type opProjectionObserver struct {
+	onSummaryStart      func()
+	onTxProcessingStart func()
+}
 
 // BuildOperationProjection constructs a deterministic OperationSemanticProjection
 // ("ops-1") from a validated DecodedLedgerMeta without network_passphrase.
-func BuildOperationProjection(decoded *DecodedLedgerMeta) (proj *adapter.OperationSemanticProjection, err error) {
+func BuildOperationProjection(decoded *DecodedLedgerMeta) (*adapter.OperationSemanticProjection, error) {
+	return buildOperationProjectionWithObserver(decoded, nil)
+}
+
+func buildOperationProjectionWithObserver(decoded *DecodedLedgerMeta, obs *opProjectionObserver) (proj *adapter.OperationSemanticProjection, err error) {
 	if decoded == nil {
 		return nil, newError(ErrProjectionFailed, "projection", "nil_decoded_meta",
 			"decoded LedgerCloseMeta must not be nil", nil)
@@ -43,12 +48,12 @@ func BuildOperationProjection(decoded *DecodedLedgerMeta) (proj *adapter.Operati
 				envCount, adapter.MaxProjectedOperationTxs), nil)
 	}
 
-	txSetSummary, err := buildTxSetSummary(&decoded.Meta, envCount)
+	txSetSummary, err := buildTxSetSummary(&decoded.Meta, envCount, obs)
 	if err != nil {
 		return nil, err
 	}
 
-	txProcessing, err := buildTxProcessingEntries(&decoded.Meta)
+	txProcessing, err := buildTxProcessingEntries(&decoded.Meta, obs)
 	if err != nil {
 		return nil, err
 	}
@@ -124,9 +129,9 @@ func countGeneralizedEnvelopesBounded(ts xdr.GeneralizedTransactionSet, maxTxs i
 	return count
 }
 
-func buildTxSetSummary(lcm *xdr.LedgerCloseMeta, envelopeCount int) (adapter.TxSetSummaryProjection, error) {
-	if onOperationSummaryTraversal != nil {
-		onOperationSummaryTraversal()
+func buildTxSetSummary(lcm *xdr.LedgerCloseMeta, envelopeCount int, obs *opProjectionObserver) (adapter.TxSetSummaryProjection, error) {
+	if obs != nil && obs.onSummaryStart != nil {
+		obs.onSummaryStart()
 	}
 
 	summary := adapter.TxSetSummaryProjection{
@@ -257,51 +262,74 @@ func accumulateOps(summary *adapter.TxSetSummaryProjection, ops []xdr.Operation)
 	return nil
 }
 
-func buildTxProcessingEntries(lcm *xdr.LedgerCloseMeta) ([]adapter.OperationTxProcessingEntry, error) {
-	type rawProcessing struct {
-		result xdr.TransactionResultPair
-		meta   xdr.TransactionMeta
-	}
-
-	var items []rawProcessing
+func txProcessingLen(lcm *xdr.LedgerCloseMeta) (int, error) {
 	switch lcm.V {
 	case 0:
-		for _, p := range lcm.MustV0().TxProcessing {
-			items = append(items, rawProcessing{result: p.Result, meta: p.TxApplyProcessing})
-		}
+		return len(lcm.MustV0().TxProcessing), nil
 	case 1:
-		for _, p := range lcm.MustV1().TxProcessing {
-			items = append(items, rawProcessing{result: p.Result, meta: p.TxApplyProcessing})
-		}
+		return len(lcm.MustV1().TxProcessing), nil
 	case 2:
-		for _, p := range lcm.MustV2().TxProcessing {
-			items = append(items, rawProcessing{result: p.Result, meta: p.TxApplyProcessing})
-		}
+		return len(lcm.MustV2().TxProcessing), nil
 	default:
-		return nil, newError(ErrUnsupportedXDRVariant, "decode", "unsupported_lcm_variant",
+		return 0, newError(ErrUnsupportedXDRVariant, "decode", "unsupported_lcm_variant",
 			fmt.Sprintf("unsupported LedgerCloseMeta outer variant V=%d", lcm.V), nil)
 	}
+}
 
-	if len(items) > adapter.MaxProjectedOperationTxs {
+func buildTxProcessingEntries(lcm *xdr.LedgerCloseMeta, obs *opProjectionObserver) ([]adapter.OperationTxProcessingEntry, error) {
+	procLen, err := txProcessingLen(lcm)
+	if err != nil {
+		return nil, err
+	}
+	if procLen > adapter.MaxProjectedOperationTxs {
 		return nil, newError(ErrProjectionLimitExceeded, "projection", "projection_limit_exceeded",
 			fmt.Sprintf("tx_processing length %d exceeds MaxProjectedOperationTxs (%d)",
-				len(items), adapter.MaxProjectedOperationTxs), nil)
+				procLen, adapter.MaxProjectedOperationTxs), nil)
 	}
 
-	entries := make([]adapter.OperationTxProcessingEntry, 0, len(items))
+	if obs != nil && obs.onTxProcessingStart != nil {
+		obs.onTxProcessingStart()
+	}
+
+	entries := make([]adapter.OperationTxProcessingEntry, 0, procLen)
 	totalOps := 0
-	for i, item := range items {
-		entry, err := projectTxProcessingItem(i, item.result, item.meta)
+	appendItem := func(idx int, result xdr.TransactionResultPair, meta xdr.TransactionMeta) error {
+		entry, err := projectTxProcessingItem(idx, result, meta)
 		if err != nil {
-			return nil, err
+			return err
 		}
 		totalOps += len(entry.OpResultCodes)
 		if totalOps > adapter.MaxProjectedOperationsTotal {
-			return nil, newError(ErrProjectionLimitExceeded, "projection", "projection_limit_exceeded",
+			return newError(ErrProjectionLimitExceeded, "projection", "projection_limit_exceeded",
 				fmt.Sprintf("total op_result_codes count %d exceeds MaxProjectedOperationsTotal (%d)",
 					totalOps, adapter.MaxProjectedOperationsTotal), nil)
 		}
 		entries = append(entries, entry)
+		return nil
+	}
+
+	switch lcm.V {
+	case 0:
+		procs := lcm.MustV0().TxProcessing
+		for i := range procs {
+			if err := appendItem(i, procs[i].Result, procs[i].TxApplyProcessing); err != nil {
+				return nil, err
+			}
+		}
+	case 1:
+		procs := lcm.MustV1().TxProcessing
+		for i := range procs {
+			if err := appendItem(i, procs[i].Result, procs[i].TxApplyProcessing); err != nil {
+				return nil, err
+			}
+		}
+	case 2:
+		procs := lcm.MustV2().TxProcessing
+		for i := range procs {
+			if err := appendItem(i, procs[i].Result, procs[i].TxApplyProcessing); err != nil {
+				return nil, err
+			}
+		}
 	}
 	return entries, nil
 }
