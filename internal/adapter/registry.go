@@ -212,7 +212,7 @@ func NewProductionRegistry(cfg ProductionRegistryConfig) (*Registry, error) {
 			Version:             rustVer,
 			SDKVersion:          rustSDKVer,
 			BinaryPath:          cleanRustPath,
-			Operations:          []string{OperationDecodeLedgerMeta},
+			Operations:          []string{OperationDecodeLedgerMeta, OperationDecodeLedgerOperations},
 			SupportedAssertions: domain.AllAssertionKinds(),
 		}
 	}
