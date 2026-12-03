@@ -141,7 +141,7 @@ func NewProductionRegistry(cfg ProductionRegistryConfig) (*Registry, error) {
 			Version:             adapterVersion,
 			SDKVersion:          sdkVersion,
 			BinaryPath:          cleanGoPath,
-			Operations:          []string{OperationDecodeLedgerMeta},
+			Operations:          []string{OperationDecodeLedgerMeta, OperationDecodeLedgerOperations},
 			SupportedAssertions: domain.AllAssertionKinds(),
 		},
 	}

@@ -38,6 +38,9 @@ var (
 	// ErrProjectionFailed indicates that building the semantic projection failed.
 	ErrProjectionFailed = errors.New("semantic projection failed")
 
+	// ErrProjectionLimitExceeded indicates that the input exceeds ops-1 projection ceilings.
+	ErrProjectionLimitExceeded = errors.New("projection limit exceeded")
+
 	// ErrInternal indicates an unexpected internal adapter error.
 	ErrInternal = errors.New("internal adapter error")
 )
