@@ -34,6 +34,7 @@ type BuildInput struct {
 	Assertions              []domain.AssertionResult
 	SupportedAssertionKinds []domain.AssertionKind
 	Worker                  WorkerMetadata
+	Operation               string
 }
 
 // WriteResult describes the persisted and verified evidence bundle.
@@ -367,13 +368,31 @@ func recalculateAndVerifyCompletedAssertions(input BuildInput, decodedResult *ad
 
 	var proj *domain.SemanticProjection
 	if decodedResult.SemanticProjection != nil {
-		sharedProj, err := adapter.ParseLedgerSemanticProjection(*decodedResult.SemanticProjection)
-		if err != nil {
-			return fmt.Errorf("%w: parse semantic_projection: %v", ErrInvalidBundleInput, err)
+		op := strings.TrimSpace(input.Operation)
+		if op == "" {
+			op = adapter.OperationDecodeLedgerMeta
 		}
-		proj, err = assertion.ProjectionFromShared(sharedProj)
-		if err != nil {
-			return fmt.Errorf("%w: map semantic_projection: %v", ErrInvalidBundleInput, err)
+		switch op {
+		case adapter.OperationDecodeLedgerMeta:
+			sharedProj, err := adapter.ParseLedgerSemanticProjection(*decodedResult.SemanticProjection)
+			if err != nil {
+				return fmt.Errorf("%w: parse semantic_projection: %v", ErrInvalidBundleInput, err)
+			}
+			proj, err = assertion.ProjectionFromShared(sharedProj)
+			if err != nil {
+				return fmt.Errorf("%w: map semantic_projection: %v", ErrInvalidBundleInput, err)
+			}
+		case adapter.OperationDecodeLedgerOperations:
+			opsProj, err := adapter.ParseOperationSemanticProjection(*decodedResult.SemanticProjection)
+			if err != nil {
+				return fmt.Errorf("%w: parse ops-1 semantic_projection: %v", ErrInvalidBundleInput, err)
+			}
+			proj, err = assertion.OperationProjectionFromShared(opsProj)
+			if err != nil {
+				return fmt.Errorf("%w: map ops-1 semantic_projection: %v", ErrInvalidBundleInput, err)
+			}
+		default:
+			return fmt.Errorf("%w: unsupported operation %q", ErrInvalidBundleInput, op)
 		}
 	}
 

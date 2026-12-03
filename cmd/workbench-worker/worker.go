@@ -33,6 +33,7 @@ type runConfig struct {
 	OutputDir       string
 	AdapterID       string
 	CompareAdapters string
+	Operation       string
 	JSONOutput      bool
 	TimeoutMs       int64
 	MaxInputBytes   int64
@@ -166,7 +167,7 @@ func executeRun(ctx context.Context, cfg runConfig, logger *slog.Logger) ([]byte
 	adapterOut, runErr := runner.Run(ctx, adapter.RunParams{
 		RunID:       runID,
 		CaseID:      domainCase.CaseID,
-		Operation:   adapter.OperationDecodeLedgerMeta,
+		Operation:   cfg.Operation,
 		InputFormat: domainCase.Input.Format,
 		Target:      target,
 		Limits: adapter.RequestLimits{
@@ -204,7 +205,7 @@ func executeRun(ctx context.Context, cfg runConfig, logger *slog.Logger) ([]byte
 	// Step 5: Strictly decode semantic projection when non-null.
 	var domainProj *domain.SemanticProjection
 	if adapterOut.Result.SemanticProjection != nil {
-		sharedProj, err := adapter.ParseLedgerSemanticProjection(*adapterOut.Result.SemanticProjection)
+		_, _, mappedProj, _, err := parseAndMapProjection(cfg.Operation, *adapterOut.Result.SemanticProjection, false)
 		if err != nil {
 			return failAndPersistEvidence(
 				cfg.OutputDir, domainCase, run, startedAt, verifiedInput, target, adapterOut, spec.SupportedAssertions,
@@ -212,21 +213,18 @@ func executeRun(ctx context.Context, cfg runConfig, logger *slog.Logger) ([]byte
 				"failed to decode adapter semantic_projection", err,
 			)
 		}
-		domainProj, err = assertion.ProjectionFromShared(sharedProj)
-		if err != nil {
-			return failAndPersistEvidence(
-				cfg.OutputDir, domainCase, run, startedAt, verifiedInput, target, adapterOut, spec.SupportedAssertions,
-				exitAdapterError, "invalid_semantic_projection", "invalid_semantic_projection_and_evidence_failed",
-				"adapter semantic_projection failed domain mapping", err,
-			)
-		}
+		domainProj = mappedProj
 	}
 
 	// Step 6: Evaluate assertions using Unit 6.
 	run.State = domain.RunStateAsserting
+	projRefSuffix := "v1"
+	if cfg.Operation == adapter.OperationDecodeLedgerOperations {
+		projRefSuffix = "ops-1"
+	}
 	evidenceRefs := []string{
 		"logical://input/sha256/" + verifiedInput.SHA256(),
-		fmt.Sprintf("logical://adapter/%s/semantic-projection/v1", spec.ID),
+		fmt.Sprintf("logical://adapter/%s/semantic-projection/%s", spec.ID, projRefSuffix),
 	}
 	eval, err := assertion.Evaluate(domainCase.Expectations, assertion.EvaluationInput{
 		Projection:          domainProj,
@@ -262,6 +260,7 @@ func executeRun(ctx context.Context, cfg runConfig, logger *slog.Logger) ([]byte
 		Assertions:              eval.Results,
 		SupportedAssertionKinds: spec.SupportedAssertions,
 		Worker:                  workerBuildMetadata(),
+		Operation:               cfg.Operation,
 	})
 	if err != nil {
 		if errors.Is(err, reportsafety.ErrUnsafeReportContent) {
@@ -367,15 +366,21 @@ func executeCompare(ctx context.Context, cfg runConfig, logger *slog.Logger) ([]
 	outcomes := make([]compareAdapterOutcome, 0, len(adapterIDs))
 	runRefs := make([]evidence.ComparisonRunRef, 0, len(adapterIDs))
 	allSucceeded := true
-	var succeededInputs []evidence.AdapterProjectionInput
+	var succeededV1 []evidence.AdapterProjectionInput
+	var succeededOps []evidence.AdapterOperationProjectionInput
 	for _, id := range adapterIDs {
 		out := runSingleAdapterForCompare(ctx, cfg, reg, runner, id, domainCase, verifiedInput)
 		outcomes = append(outcomes, out)
 		runRefs = append(runRefs, out.runRef)
 		if out.err != nil {
 			allSucceeded = false
+		} else if cfg.Operation == adapter.OperationDecodeLedgerOperations {
+			succeededOps = append(succeededOps, evidence.AdapterOperationProjectionInput{
+				AdapterID:  id,
+				Projection: out.opsProj,
+			})
 		} else {
-			succeededInputs = append(succeededInputs, evidence.AdapterProjectionInput{
+			succeededV1 = append(succeededV1, evidence.AdapterProjectionInput{
 				AdapterID:  id,
 				Projection: out.sharedProj,
 			})
@@ -387,30 +392,68 @@ func executeCompare(ctx context.Context, cfg runConfig, logger *slog.Logger) ([]
 		fields []evidence.MultiFieldComparison
 		diffs  []evidence.MultiDiscrepancy
 	)
-	if allSucceeded {
-		var cmpErr error
-		status, fields, diffs, cmpErr = evidence.CompareProjectionsMulti(succeededInputs)
-		if cmpErr != nil {
-			return nil, exitInternalError, &workerError{
-				ExitCode: exitInternalError,
-				Code:     "comparison_failed",
-				Message:  "failed to compare adapter projections",
-				Cause:    cmpErr,
+	if cfg.Operation == adapter.OperationDecodeLedgerOperations {
+		if allSucceeded {
+			var cmpErr error
+			status, fields, diffs, cmpErr = evidence.CompareOperationProjectionsMulti(succeededOps)
+			if cmpErr != nil {
+				return nil, exitInternalError, &workerError{
+					ExitCode: exitInternalError,
+					Code:     "comparison_failed",
+					Message:  "failed to compare ops-1 adapter projections",
+					Cause:    cmpErr,
+				}
+			}
+		} else {
+			status = evidence.ComparisonStatusFailed
+			if len(succeededOps) >= evidence.MinComparisonAdapters {
+				_, fields, diffs, _ = evidence.CompareOperationProjectionsMulti(succeededOps)
+			} else {
+				vals := make(map[string]any, len(outcomes))
+				for _, o := range outcomes {
+					vals[o.runRef.AdapterID] = o.opsProj
+				}
+				fields = []evidence.MultiFieldComparison{
+					{Path: "$", Status: evidence.FieldUnavailable, Values: vals},
+				}
+				diffs = []evidence.MultiDiscrepancy{}
 			}
 		}
 	} else {
-		status = evidence.ComparisonStatusFailed
-		if len(succeededInputs) >= evidence.MinComparisonAdapters {
-			_, fields, diffs, _ = evidence.CompareProjectionsMulti(succeededInputs)
+		if allSucceeded {
+			var cmpErr error
+			status, fields, diffs, cmpErr = evidence.CompareProjectionsMulti(succeededV1)
+			if cmpErr != nil {
+				return nil, exitInternalError, &workerError{
+					ExitCode: exitInternalError,
+					Code:     "comparison_failed",
+					Message:  "failed to compare adapter projections",
+					Cause:    cmpErr,
+				}
+			}
 		} else {
-			vals := make(map[string]any, len(outcomes))
-			for _, o := range outcomes {
-				vals[o.runRef.AdapterID] = o.sharedProj
+			status = evidence.ComparisonStatusFailed
+			if len(succeededV1) >= evidence.MinComparisonAdapters {
+				_, fields, diffs, _ = evidence.CompareProjectionsMulti(succeededV1)
+			} else {
+				vals := make(map[string]any, len(outcomes))
+				for _, o := range outcomes {
+					vals[o.runRef.AdapterID] = o.sharedProj
+				}
+				fields = []evidence.MultiFieldComparison{
+					{Path: "$", Status: evidence.FieldUnavailable, Values: vals},
+				}
+				diffs = []evidence.MultiDiscrepancy{}
 			}
-			fields = []evidence.MultiFieldComparison{
-				{Path: "$", Status: evidence.FieldUnavailable, Values: vals},
-			}
-			diffs = []evidence.MultiDiscrepancy{}
+		}
+	}
+
+	limitations := []string{
+		"cross-SDK comparison evaluates LedgerSemanticProjection v1 fields; non-projected raw XDR fields are outside v1 projection scope",
+	}
+	if cfg.Operation == adapter.OperationDecodeLedgerOperations {
+		limitations = []string{
+			"cross-SDK comparison evaluates OperationSemanticProjection (ops-1) fields via operation decode_ledger_operations; non-projected raw XDR fields are outside ops-1 scope",
 		}
 	}
 
@@ -430,9 +473,7 @@ func executeCompare(ctx context.Context, cfg runConfig, logger *slog.Logger) ([]
 		Runs:             runRefs,
 		FieldComparisons: fields,
 		Discrepancies:    diffs,
-		Limitations: []string{
-			"cross-SDK comparison evaluates LedgerSemanticProjection v1 fields; non-projected raw XDR fields are outside v1 projection scope",
-		},
+		Limitations:      limitations,
 	}
 
 	cmpWrite, writeErr := evidence.WriteComparisonReportV2(cfg.OutputDir, report)
@@ -484,6 +525,7 @@ func executeCompare(ctx context.Context, cfg runConfig, logger *slog.Logger) ([]
 type compareAdapterOutcome struct {
 	runRef     evidence.ComparisonRunRef
 	sharedProj *adapter.LedgerSemanticProjection
+	opsProj    *adapter.OperationSemanticProjection
 	err        error
 }
 
@@ -596,7 +638,7 @@ func runSingleAdapterForCompare(
 	adapterOut, runErr := runner.Run(ctx, adapter.RunParams{
 		RunID:       runID,
 		CaseID:      domainCase.CaseID,
-		Operation:   adapter.OperationDecodeLedgerMeta,
+		Operation:   cfg.Operation,
 		InputFormat: domainCase.Input.Format,
 		Target:      target,
 		Limits: adapter.RequestLimits{
@@ -624,30 +666,25 @@ func runSingleAdapterForCompare(
 
 	var (
 		sharedProj *adapter.LedgerSemanticProjection
+		opsProj    *adapter.OperationSemanticProjection
 		domainProj *domain.SemanticProjection
 		projSHA    *string
 	)
 	if adapterOut.Result.SemanticProjection != nil {
-		sharedProj, err = adapter.ParseLedgerSemanticProjection(*adapterOut.Result.SemanticProjection)
+		sharedProj, opsProj, domainProj, projSHA, err = parseAndMapProjection(cfg.Operation, *adapterOut.Result.SemanticProjection, true)
 		if err != nil {
-			return recordFailure(adapterOut, "invalid_semantic_projection", "failed to decode adapter semantic_projection", err)
-		}
-		hash, err := adapter.CanonicalProjectionHash(sharedProj)
-		if err != nil {
-			return recordFailure(adapterOut, "invalid_semantic_projection", "failed to hash adapter semantic_projection", err)
-		}
-		projSHA = &hash
-
-		domainProj, err = assertion.ProjectionFromShared(sharedProj)
-		if err != nil {
-			return recordFailure(adapterOut, "invalid_semantic_projection", "adapter semantic_projection failed domain mapping", err)
+			return recordFailure(adapterOut, "invalid_semantic_projection", "failed to decode or map adapter semantic_projection", err)
 		}
 	}
 
 	run.State = domain.RunStateAsserting
+	projRefSuffix := "v1"
+	if cfg.Operation == adapter.OperationDecodeLedgerOperations {
+		projRefSuffix = "ops-1"
+	}
 	evidenceRefs := []string{
 		"logical://input/sha256/" + verifiedInput.SHA256(),
-		fmt.Sprintf("logical://adapter/%s/semantic-projection/v1", spec.ID),
+		fmt.Sprintf("logical://adapter/%s/semantic-projection/%s", spec.ID, projRefSuffix),
 	}
 	eval, err := assertion.Evaluate(domainCase.Expectations, assertion.EvaluationInput{
 		Projection:          domainProj,
@@ -677,6 +714,7 @@ func runSingleAdapterForCompare(
 		Assertions:              eval.Results,
 		SupportedAssertionKinds: spec.SupportedAssertions,
 		Worker:                  workerBuildMetadata(),
+		Operation:               cfg.Operation,
 	})
 	if err != nil {
 		return recordFailure(adapterOut, "evidence_or_report_failed", "failed to persist evidence bundle", err)
@@ -704,6 +742,7 @@ func runSingleAdapterForCompare(
 			BundleManifestSHA256: &manifestSHA,
 		},
 		sharedProj: sharedProj,
+		opsProj:    opsProj,
 	}
 }
 
@@ -1117,7 +1156,64 @@ func validateRunConfig(cfg *runConfig) error {
 		return &workerError{ExitCode: exitUsageError, Code: "invalid_limit",
 			Message: fmt.Sprintf("--max-output-bytes must be between 1 and %d", adapter.MaxOutputBytes)}
 	}
+	op := strings.TrimSpace(cfg.Operation)
+	if op == "" {
+		cfg.Operation = adapter.OperationDecodeLedgerMeta
+	} else if op != adapter.OperationDecodeLedgerMeta && op != adapter.OperationDecodeLedgerOperations {
+		return &workerError{
+			ExitCode: exitUsageError,
+			Code:     "invalid_operation",
+			Message:  fmt.Sprintf("unsupported --operation %q (expected %q or %q)", op, adapter.OperationDecodeLedgerMeta, adapter.OperationDecodeLedgerOperations),
+		}
+	} else {
+		cfg.Operation = op
+	}
 	return nil
+}
+
+func parseAndMapProjection(
+	operation string,
+	raw []byte,
+	needHash bool,
+) (*adapter.LedgerSemanticProjection, *adapter.OperationSemanticProjection, *domain.SemanticProjection, *string, error) {
+	switch operation {
+	case adapter.OperationDecodeLedgerOperations:
+		opsProj, err := adapter.ParseOperationSemanticProjection(raw)
+		if err != nil {
+			return nil, nil, nil, nil, err
+		}
+		var projSHA *string
+		if needHash {
+			h, err := adapter.CanonicalOperationProjectionHash(opsProj)
+			if err != nil {
+				return nil, nil, nil, nil, err
+			}
+			projSHA = &h
+		}
+		domainProj, err := assertion.OperationProjectionFromShared(opsProj)
+		if err != nil {
+			return nil, nil, nil, nil, err
+		}
+		return nil, opsProj, domainProj, projSHA, nil
+	default:
+		sharedProj, err := adapter.ParseLedgerSemanticProjection(raw)
+		if err != nil {
+			return nil, nil, nil, nil, err
+		}
+		var projSHA *string
+		if needHash {
+			h, err := adapter.CanonicalProjectionHash(sharedProj)
+			if err != nil {
+				return nil, nil, nil, nil, err
+			}
+			projSHA = &h
+		}
+		domainProj, err := assertion.ProjectionFromShared(sharedProj)
+		if err != nil {
+			return nil, nil, nil, nil, err
+		}
+		return sharedProj, nil, domainProj, projSHA, nil
+	}
 }
 
 func generateRunID() (string, error) {
