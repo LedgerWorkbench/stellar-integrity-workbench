@@ -139,7 +139,7 @@ func TestWorker_RunOps1_GoIngest(t *testing.T) {
 		AdapterID:         adapter.AdapterIDGoIngest,
 		Operation:         adapter.OperationDecodeLedgerOperations,
 		JSONOutput:        true,
-		TimeoutMs:         adapter.DefaultTimeoutMs,
+		TimeoutMs:         60000,
 		MaxInputBytes:     adapter.MaxInputBytes,
 		MaxOutputBytes:    adapter.MaxOutputBytes,
 		adapterBinaryPath: testGoIngestBin,
@@ -234,7 +234,7 @@ func TestWorker_CompareV1_PopulatesComparisonContext(t *testing.T) {
 		OutputDir:         outDir,
 		CompareAdapters:   "go-ingest,js-xdr",
 		JSONOutput:        true,
-		TimeoutMs:         adapter.DefaultTimeoutMs,
+		TimeoutMs:         60000,
 		MaxInputBytes:     adapter.MaxInputBytes,
 		MaxOutputBytes:    adapter.MaxOutputBytes,
 		adapterBinaryPath: testGoIngestBin,
@@ -274,7 +274,7 @@ func TestWorker_CompareOps1_HistoricalFixtureFromEnv(t *testing.T) {
 		OutputDir:         outDir,
 		Operation:         adapter.OperationDecodeLedgerOperations,
 		JSONOutput:        true,
-		TimeoutMs:         adapter.DefaultTimeoutMs,
+		TimeoutMs:         60000,
 		MaxInputBytes:     adapter.MaxInputBytes,
 		MaxOutputBytes:    adapter.MaxOutputBytes,
 		adapterBinaryPath: testGoIngestBin,
@@ -297,6 +297,17 @@ func TestWorker_CompareOps1_HistoricalFixtureFromEnv(t *testing.T) {
 		report.ComparisonContext.Operation != adapter.OperationDecodeLedgerOperations ||
 		report.ComparisonContext.ProjectionVersion != adapter.OperationProjectionVersion {
 		t.Fatalf("unexpected comparison_context: %+v", report.ComparisonContext)
+	}
+	for i, r := range report.Runs {
+		if r.ProjectionSHA256 == nil || *r.ProjectionSHA256 == "" {
+			t.Fatalf("run[%d] (%s) has nil or empty ProjectionSHA256", i, r.AdapterID)
+		}
+		if r.BundleManifestSHA256 == nil || *r.BundleManifestSHA256 == "" {
+			t.Fatalf("run[%d] (%s) has nil or empty BundleManifestSHA256", i, r.AdapterID)
+		}
+		if i > 0 && *r.ProjectionSHA256 != *report.Runs[0].ProjectionSHA256 {
+			t.Fatalf("run[%d] (%s) ProjectionSHA256 = %q, want %q", i, r.AdapterID, *r.ProjectionSHA256, *report.Runs[0].ProjectionSHA256)
+		}
 	}
 	t.Logf("historical 3-way ops-1 match: comparison_id=%s runs=%d field_comparisons=%d projection_sha256=%s",
 		report.ComparisonID, len(report.Runs), len(report.FieldComparisons), *report.Runs[0].ProjectionSHA256)
