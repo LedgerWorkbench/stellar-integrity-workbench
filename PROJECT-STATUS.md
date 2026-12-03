@@ -239,3 +239,12 @@ Phase 8 implementation and current-head CI verification are complete. The remain
   - Historical `go test -race -p 1 ./... -count=1` on `e4e0596` timed out in `cmd/workbench-worker` (`V1_empty_tx_set`, `V1_truncated_257_txs`, `TestWorker_CompareSecurityCannotOverrideNodeOrEnv` at `20.14s`), while isolated `go test -race ./cmd/workbench-worker -count=1` passed (`226.842s`).
 - **CI Status:** No GitHub Actions workflow runs or commit status checks observed on `feat/phase9-operation-conformance`.
 - **Exact Next Task:** **Either retrieve authentic un-normalized `LedgerCloseMeta` captures containing `TransactionMeta` `V0`, `V1`, and `V3` (from an archival `stellar-core` / Galexie / pre-Protocol-23 data-lake source, kept separate from Core-generated test goldens), OR obtain explicit project-owner scope sign-off on Option A in [`docs/validation/unit7-scope-decision.md`](docs/validation/unit7-scope-decision.md) before proceeding to Unit 8.**
+
+
+### Phase 9 Unit 7 Retrieval Research Update (2026-12-03)
+- Inspected the repository-pinned `github.com/stellar/go-stellar-sdk v0.9.0` Captive Core TOML implementation.
+- Identified a critical configuration hazard: `CaptiveCoreTomlParams.EmitVerboseMeta=true` can enable `BACKFILL_STELLAR_ASSET_EVENTS`, which makes historical protocol <=22 transactions emit `TransactionMetaV4`. Do not use verbose metadata for Unit 7 historical-variant capture.
+- Required explicit settings: `EmitVerboseMeta=false`, `EmitUnifiedEvents=false`, `EmitUnifiedEventsBeforeProtocol22=false`, and `BackfillRestoreMeta=&false`; inspect generated TOML and require `EMIT_CLASSIC_EVENTS=false`, `BACKFILL_STELLAR_ASSET_EVENTS=false`, `BACKFILL_RESTORE_META=false`.
+- Captive Core bounded-range retrieval returns full `LedgerCloseMeta` and requires a trusted history archive. CAP-0001 and protocol-era evidence guide V0/V1/V3 candidate ranges; direct XDR inspection remains mandatory.
+- Research documented in `docs/validation/unit7-scope-decision.md`. This was source inspection only: no Core binary was available, no replay was run, no fixture or parity result is claimed.
+- **Exact next task:** Execute bounded-range Captive Core retrieval in three eras (pre-CAP-0001, post-CAP-0001/pre-Protocol-20, Protocol 20–22), inspect nested metadata versions, retain captures within ops-1 limits, and run three-adapter historical parity.
