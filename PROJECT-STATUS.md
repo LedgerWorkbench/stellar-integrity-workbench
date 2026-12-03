@@ -169,3 +169,49 @@ Phase 8 implementation and current-head CI verification are complete. The remain
   - **GitHub verification:** Remote branch head confirmed at `0c56af681c440e6d0902c96962f42555222f9637`; commit is unsigned. GitHub Actions returned zero workflow runs and commit status returned zero checks (`state: pending`). No CI pass is claimed.
   - **Historical fixture:** Ledger `50489368` confirms the corrected envelope-summary path for 453 envelopes, but also has 453 `tx_processing` entries and is correctly rejected by the 32-entry projection limit. It is not a valid `ops-1` parity fixture.
 - **Exact Next Task:** **Phase 9 Unit 7 — retrieve authentic historical XDR and complete `LedgerCloseMeta` fixtures, verify SDK decoding and full Go/JavaScript/Rust `ops-1` parity, and resolve or document remaining historical-version gaps.**
+
+### Unit 7 Hubble retrieval lead (2026-12-03)
+- **New primary discovery path:** Stellar Development Foundation's Hubble BigQuery dataset, `crypto-stellar.crypto_stellar`, exposes `history_operations`, `history_transactions`, and `history_ledgers`. Official Hubble docs state the operations table is partitioned by `batch_run_date` and clustered by `transaction_id` and `type`; transaction records expose `id`, `transaction_hash`, `ledger_sequence`, and raw base64 XDR field `tx_meta`. Public source definitions in `stellar/stellar-dbt-public` confirm the relevant source columns.
+- **Targeted operation 25/26 discovery query (run in BigQuery UI using a user-owned billing project):**
+  ```sql
+  SELECT
+    op.ledger_sequence,
+    ledger.protocol_version,
+    ledger.transaction_count,
+    ledger.operation_count AS ledger_operation_count,
+    op.id AS operation_id,
+    op.type,
+    op.type_string,
+    op.transaction_id,
+    tx.transaction_hash,
+    tx.operation_count AS transaction_operation_count,
+    tx.tx_envelope,
+    tx.tx_meta
+  FROM `crypto-stellar.crypto_stellar.history_operations` AS op
+  JOIN `crypto-stellar.crypto_stellar.history_transactions` AS tx
+    ON tx.id = op.transaction_id
+  JOIN `crypto-stellar.crypto_stellar.history_ledgers` AS ledger
+    ON ledger.sequence = op.ledger_sequence
+  WHERE op.batch_run_date >= DATETIME '2024-03-19 00:00:00'
+    AND op.type IN (25, 26)
+    AND ledger.transaction_count BETWEEN 1 AND 32
+    AND ledger.operation_count <= 200
+  ORDER BY op.ledger_sequence, op.id
+  LIMIT 100
+  ```
+- **Low-volume parity-ledger discovery query:**
+  ```sql
+  SELECT sequence, protocol_version, transaction_count, operation_count, closed_at
+  FROM `crypto-stellar.crypto_stellar.history_ledgers`
+  WHERE batch_run_date >= DATETIME '2024-03-19 00:00:00'
+    AND protocol_version >= 20
+    AND transaction_count BETWEEN 1 AND 32
+    AND operation_count <= 200
+  ORDER BY sequence DESC
+  LIMIT 100
+  ```
+- Hubble docs caution that `LIMIT` does not reduce bytes scanned; use the partition filter and BigQuery dry-run/cost estimate before executing. SDF's public dataset is available, but external users pay their own query processing costs. No Hubble query has been executed in this workbench session and no candidate ledger/hash is yet verified.
+- **Fixture workflow:** validate the transaction hash and operation type from the index row; retrieve the candidate ledger's complete `LedgerCloseMeta` from AWS Public Blockchain SEP-0054 archive or a data-lake-backed RPC `getLedgers`; verify downloaded XDR size/hash, ledger sequence, direct operation discriminant, and SDK decoding. Run `decode_ledger_operations` with all three pinned adapters and compare full canonical `ops-1` JSON only if `tx_processing <= 32`, total `op_result_codes <= 200`, and the 24 KiB projection ceiling is respected.
+- **Legacy metadata caveat:** Hubble's raw `tx_meta` is per-transaction XDR, not a complete `LedgerCloseMeta`. It can help inspect historical `TransactionMeta` versions, but does not by itself produce a complete authentic ledger fixture. Existing AWS `v1.1` observations still show `TransactionMetaV4` across the nine inspected captures. Do not claim V0/V1/V3 fixture coverage until direct XDR inspection of a provenance-backed raw fixture proves it.
+- **External references:** SDF Hubble query guidance (`https://developers.stellar.org/docs/data/analytics/hubble/analyst-guide/optimizing-queries`), Hubble overview (`https://stellar.org/blog/developers/try-our-new-analytics-dataset`), ingestion overview (`https://developers.stellar.org/docs/data/analytics/hubble/developer-guide/source-system-ingestion/overview`), public ETL/schema repositories (`https://github.com/stellar/stellar-etl`, `https://github.com/stellar/stellar-dbt-public`), and SEP-0054 (`https://github.com/stellar/stellar-protocol/blob/master/ecosystem/sep-0054.md`).
+- **Exact next action:** execute the bounded Hubble discovery query after dry-run cost inspection, identify a verified low-volume Pubnet ledger suitable for `ops-1`, retrieve its full ledger metadata XDR, and run three-adapter parity. Continue operation 25/26 and legacy `TransactionMeta` retrieval as parallel evidence tracks; do not fabricate or synthesize an authentic fixture.
