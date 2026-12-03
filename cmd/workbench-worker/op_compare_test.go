@@ -244,7 +244,7 @@ func TestWorker_CompareV1_PopulatesComparisonContext(t *testing.T) {
 		t.Fatalf("executeCompare(v1) failed: %v", err)
 	}
 	if exitCode != exitOK {
-		t.Fatalf("exitCode = %d, want %d", exitCode, exitOK)
+		t.Fatalf("exitCode = %d, want %d\nreport: %s", exitCode, exitOK, string(cmpBytes))
 	}
 	report, err := evidence.DecodeAndValidateComparisonReportV2(cmpBytes)
 	if err != nil {
@@ -255,4 +255,49 @@ func TestWorker_CompareV1_PopulatesComparisonContext(t *testing.T) {
 		report.ComparisonContext.ProjectionVersion != adapter.ProjectionVersion {
 		t.Fatalf("unexpected v1 comparison_context: %+v", report.ComparisonContext)
 	}
+}
+
+func TestWorker_CompareOps1_HistoricalFixtureFromEnv(t *testing.T) {
+	fixturePath := os.Getenv("WORKBENCH_HISTORICAL_LCM_PATH")
+	if fixturePath == "" {
+		t.Skip("WORKBENCH_HISTORICAL_LCM_PATH not set; skipping network-free historical fixture parity check")
+	}
+	raw, err := os.ReadFile(fixturePath)
+	if err != nil {
+		t.Fatalf("read %s: %v", fixturePath, err)
+	}
+	manifestPath, inputRoot, relObjPath, outDir, _ := makeSyntheticCorpusAndManifest(t, raw, 0)
+	cfg := runConfig{
+		ManifestPath:      manifestPath,
+		InputRoot:         inputRoot,
+		InputObject:       relObjPath,
+		OutputDir:         outDir,
+		Operation:         adapter.OperationDecodeLedgerOperations,
+		JSONOutput:        true,
+		TimeoutMs:         adapter.DefaultTimeoutMs,
+		MaxInputBytes:     adapter.MaxInputBytes,
+		MaxOutputBytes:    adapter.MaxOutputBytes,
+		adapterBinaryPath: testGoIngestBin,
+	}
+	cmpBytes, exitCode, err := executeCompare(context.Background(), cfg, discardLogger())
+	if err != nil {
+		t.Fatalf("executeCompare(ops-1, %s) failed: %v", fixturePath, err)
+	}
+	if exitCode != exitOK {
+		t.Fatalf("exitCode = %d, want %d\nreport: %s", exitCode, exitOK, string(cmpBytes))
+	}
+	report, err := evidence.DecodeAndValidateComparisonReportV2(cmpBytes)
+	if err != nil {
+		t.Fatalf("DecodeAndValidateComparisonReportV2: %v", err)
+	}
+	if report.Status != evidence.ComparisonStatusMatch || len(report.Discrepancies) != 0 || len(report.Runs) != 3 {
+		t.Fatalf("historical ops-1 parity failed: status=%q diffs=%d runs=%d", report.Status, len(report.Discrepancies), len(report.Runs))
+	}
+	if report.ComparisonContext == nil ||
+		report.ComparisonContext.Operation != adapter.OperationDecodeLedgerOperations ||
+		report.ComparisonContext.ProjectionVersion != adapter.OperationProjectionVersion {
+		t.Fatalf("unexpected comparison_context: %+v", report.ComparisonContext)
+	}
+	t.Logf("historical 3-way ops-1 match: comparison_id=%s runs=%d field_comparisons=%d projection_sha256=%s",
+		report.ComparisonID, len(report.Runs), len(report.FieldComparisons), *report.Runs[0].ProjectionSHA256)
 }

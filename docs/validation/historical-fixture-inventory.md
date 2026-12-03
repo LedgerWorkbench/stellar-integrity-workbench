@@ -25,6 +25,8 @@ For ledger `L`, `p_start = (L // 64000) * 64000`, `p_end = p_start + 63999`, `p_
 
 | Ledger | Proto | Outer `LCM` | Compressed `.xdr.zst` (B / SHA-256) | Decompressed Batch `.xdr` (B / SHA-256) | Extracted `lcm_<seq>.xdr` (B / SHA-256) |
 |---|---|---|---|---|---|
+| `20000000` | `10` | `V0` | `9277` / `03cce9759b867a6328bdf4aca539ff4b1d7a19306e8f31a916e9471e9949fba0` | `48928` / `2558b7be5052993fb46f79a79543a47b6a94268d7716e5217a584c789a89079c` | `48916` / `1746cd104cc2bf58a0cff80d28adf7a67ba967314b59c8d27e0f0554e7d6baeb` |
+| `25000000` | `11` | `V0` | `7146` / `ff381cda507779ad92f866c271b754b484709ca12a72ee73043150cee8127f23` | `38020` / `b25c590c4ea31ed6fefcdd5d925a200f3416eba16fbfa3963b4641dfb43a3dc8` | `38008` / `9ae0aecdde4f6cd5459284e7b2aca5aff5b9193a7c747693227345ebda7e1a35` |
 | `29000000` | `12` | `V0` | `50131` / `a85dbf0ce496b9fbe6d76a6ad0e2dff448d5a9267a3b53788e8f36e46b23e956` | `305480` / `dc6cf73c77c05476c8c91063479061727ae722e71a059b2e239430b4fe3bb75f` | `305468` / `99de90037ffc935ab5a0fb7b7af06b95995645398955812f8488b5f213432eaf` |
 | `30500000` | `13` | `V0` | `53973` / `fc58014483dbdb965466adee98ae21256cee597f14f59b0b3a9e2fb41754c6f4` | `266628` / `d42d4a9e847fb185664748860d49a41e8c34ebfeeddc91b03dcfdcfd3b5177b4` | `266616` / `d154288acbdf1538b7aeb59ef611e81451c9dacd4a9e45b4c175217b788989fc` |
 | `38500001` | `18` | `V0` | `174215` / `6f970af34d590be77d7901c8fcee9e3f977fbc697cb4cec6e8c8938681e732b4` | `1042532` / `d6c01d53c472e57b7135650dd80e6661e69919283ee4a7f58db71b05855fca84` | `1042520` / `37d7a4c1d2926f28a4fc1f54bdc1ecf84bf444a5a55cc3658f2c01affd67623e` |
@@ -43,6 +45,8 @@ Inspected directly from decoded `xdr.LedgerCloseMeta` structs using `go run ./to
 
 | Ledger | Proto | Observed Features (`present`) | Observed `absent` / `pending` |
 |---|---|---|---|
+| `20000000` | `10` | `LedgerCloseMetaV0`, `TransactionSetV0`, `ENVELOPE_TYPE_TX_V0` (`25`), `25` `tx_processing`, `54` ops (`ChangeTrust`: `1`, `ManageSellOffer`: `41`, `Payment`: `3`, `SetOptions`: `9`), `TxSuccess` (`22`), `TxFailed` (`3`) | `TransactionMetaV0`/`V1` **absent** (archive has `TransactionMetaV4`: `25`); 3-way `ops-1` parity verified (`01cac381f47be55a63148674266d1dc934706fb7e44c173c35090ff344e026b0`) |
+| `25000000` | `11` | `LedgerCloseMetaV0`, `TransactionSetV0`, `ENVELOPE_TYPE_TX_V0` (`14`), `14` `tx_processing`, `26` ops (`ManageSellOffer`: `21`, `Payment`: `4`, `SetOptions`: `1`), `TxSuccess` (`12`), `TxFailed` (`2`) | `TransactionMetaV0`/`V1` **absent** (archive has `TransactionMetaV4`: `14`); 3-way `ops-1` parity verified (`154eff0d639b620dc0fb2f3da5a5242921d213b2d0ce0d639bbec730a1e9e693`) |
 | `29000000` | `12` | `LedgerCloseMetaV0`, `TransactionSetV0`, `ENVELOPE_TYPE_TX_V0` (`123`) | `TransactionMetaV0`/`V1` **absent** (archive has `TransactionMetaV4`: `123`) |
 | `30500000` | `13` | `LedgerCloseMetaV0`, `TransactionSetV0`, `ENVELOPE_TYPE_TX` (`148`) | Fee-bump / `KEY_TYPE_MUXED_ED25519` absent in `30500000` (verified in `50500000`, `51500017`) |
 | `38500001` | `18` | `LedgerCloseMetaV0`, `LIQUIDITY_POOL_WITHDRAW` (op `23`: `1`) | `TransactionMetaV0`–`V3` absent (`V4`: `420`) |
@@ -102,3 +106,23 @@ zstd -d -f "$WORKDIR/38500001.xdr.zst" -o "$WORKDIR/38500001.xdr"
 go run ./tools/extract-ledger-meta --input "$WORKDIR/38500001.xdr" --ledger 38500001 --output "$WORKDIR/lcm_38500001.xdr"
 go run ./tools/inspect-ledger-features --input "$WORKDIR/lcm_38500001.xdr"
 ```
+
+---
+
+## 7. Phase 9 Unit 7: Authentic Historical `ops-1` Three-Adapter Parity & Remaining Gaps
+
+### Qualifying Historical Fixtures (`ops-1` Bounds: `tx_processing <= 32`, `ops <= 200`, `<= 24 KiB`)
+
+Retrieved from AWS Public Blockchain (`s3://aws-public-blockchain/v1.1/stellar/ledgers/pubnet`, MIT-0) and verified directly via `tools/extract-ledger-meta`, `tools/inspect-ledger-features`, all three pinned adapters (`decode_ledger_operations`), and `TestWorker_CompareOps1_HistoricalFixtureFromEnv`:
+
+| Ledger | Proto | Outer `LCM` | `tx_set` / `tx_processing` | Total Ops | `.xdr.zst` (B / SHA-256) | Extracted `lcm_<seq>.xdr` (B / SHA-256) | Canonical `ops-1` JSON (B / SHA-256, All 3 Match) | Worker `ComparisonReportV2` |
+|---|---|---|---|---|---|---|---|---|
+| `20000000` | `10` | `V0` | `25` / `25` | `54` (`CHANGE_TRUST`: 1, `MANAGE_SELL_OFFER`: 41, `PAYMENT`: 3, `SET_OPTIONS`: 9; `txSUCCESS`: 22, `txFAILED`: 3) | `9277` / `03cce9759b867a6328bdf4aca539ff4b1d7a19306e8f31a916e9471e9949fba0` | `48916` / `1746cd104cc2bf58a0cff80d28adf7a67ba967314b59c8d27e0f0554e7d6baeb` | `7948` / `de79298c7cd1a92be418ef9ca26ae5deb1123abc88dcaf5e322dd52f4d08fb46` | `match` (`0` diffs, `221` field comparisons, `projection_sha256: 01cac381f47be55a63148674266d1dc934706fb7e44c173c35090ff344e026b0`) |
+| `25000000` | `11` | `V0` | `14` / `14` | `26` (`MANAGE_SELL_OFFER`: 21, `PAYMENT`: 4, `SET_OPTIONS`: 1; `txSUCCESS`: 12, `txFAILED`: 2) | `7146` / `ff381cda507779ad92f866c271b754b484709ca12a72ee73043150cee8127f23` | `38008` / `9ae0aecdde4f6cd5459284e7b2aca5aff5b9193a7c747693227345ebda7e1a35` | `4519` / `7d2a494f956960c8127f08466d42c526062030a833fceae59676b5111adfe387` | `match` (`0` diffs, `126` field comparisons, `projection_sha256: 154eff0d639b620dc0fb2f3da5a5242921d213b2d0ce0d639bbec730a1e9e693`) |
+
+### Retrieval Route & Coverage Gap Status (Observed)
+- **Hubble BigQuery (`crypto-stellar.crypto_stellar`):** `bq` / `gcloud` CLI tools are not installed in this environment, so BigQuery queries A and B could not be executed locally.
+- **Stellar RPC (`https://mainnet.sorobanrpc.com` `getLedgers`):** Operational only within its rolling ~7-day retention window (`65684137`–`65805097`); historical queries for `29000000` and `50500000` returned `-32600`.
+- **Horizon (`https://horizon.stellar.org`):** Operational only from ledger `59497201` onward; scanned recent/59497201+ ledgers had `>= 110` transactions (above `ops-1`'s `32`-entry `tx_processing` limit).
+- **Operation `25` (`EXTEND_FOOTPRINT_TTL`) & `26` (`RESTORE_FOOTPRINT`):** Still unobserved in retrieved qualifying historical fixtures (blocked on Hubble BigQuery / external historical index access).
+- **`TransactionMeta` `V0`, `V1`, `V3`:** Still absent in `aws-public-blockchain` `v1.1/stellar/ledgers/pubnet` captures (ledgers `20000000` and `25000000` also carry `TransactionMetaV4`).
