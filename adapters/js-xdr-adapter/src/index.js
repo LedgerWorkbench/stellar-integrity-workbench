@@ -15,6 +15,8 @@ import {
 } from "./protocol.js";
 import { decodeLedgerCloseMeta } from "./decoder.js";
 import { buildSemanticProjection } from "./projection.js";
+import { buildOperationProjection } from "./op_projection.js";
+import { SUPPORTED_OPERATION_OPS } from "./protocol.js";
 
 function logStderr(level, msg, fields = {}) {
   process.stderr.write(
@@ -72,7 +74,10 @@ async function main() {
       req.input_sha256,
     );
     const decoded = decodeLedgerCloseMeta(data);
-    const projection = buildSemanticProjection(decoded);
+    const projection =
+      req.operation === SUPPORTED_OPERATION_OPS
+        ? buildOperationProjection(decoded)
+        : buildSemanticProjection(decoded);
 
     const result = {
       schema_version: PROTOCOL_VERSION,
