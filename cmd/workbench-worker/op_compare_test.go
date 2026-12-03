@@ -77,6 +77,11 @@ func TestWorker_CompareOps1_ThreeWayParityAcrossV0V1V2(t *testing.T) {
 			if len(report.Runs) != 3 {
 				t.Fatalf("runs = %d, want 3", len(report.Runs))
 			}
+			if report.ComparisonContext == nil ||
+				report.ComparisonContext.Operation != adapter.OperationDecodeLedgerOperations ||
+				report.ComparisonContext.ProjectionVersion != adapter.OperationProjectionVersion {
+				t.Fatalf("unexpected comparison_context: %+v", report.ComparisonContext)
+			}
 
 			var firstProjSHA string
 			for i, r := range report.Runs {
@@ -111,8 +116,13 @@ func TestWorker_CompareOps1_ThreeWayParityAcrossV0V1V2(t *testing.T) {
 			if _, err := os.Stat(filepath.Join(outDir, report.ComparisonID+".json")); err != nil {
 				t.Fatalf("comparison JSON missing: %v", err)
 			}
-			if _, err := os.Stat(filepath.Join(outDir, report.ComparisonID+".md")); err != nil {
+			mdPath := filepath.Join(outDir, report.ComparisonID+".md")
+			mdBytes, err := os.ReadFile(mdPath)
+			if err != nil {
 				t.Fatalf("comparison Markdown missing: %v", err)
+			}
+			if !strings.Contains(string(mdBytes), "decode_ledger_operations") || !strings.Contains(string(mdBytes), "ops-1") {
+				t.Fatalf("comparison Markdown missing operation/projection_version context:\n%s", string(mdBytes))
 			}
 		})
 	}
@@ -183,6 +193,11 @@ func TestWorker_CompareOps1_PartialFailureNotFalseMatch(t *testing.T) {
 	if report.Status != evidence.ComparisonStatusFailed {
 		t.Fatalf("status = %q, want %q", report.Status, evidence.ComparisonStatusFailed)
 	}
+	if report.ComparisonContext == nil ||
+		report.ComparisonContext.Operation != adapter.OperationDecodeLedgerOperations ||
+		report.ComparisonContext.ProjectionVersion != adapter.OperationProjectionVersion {
+		t.Fatalf("partial-failure report missing trusted comparison_context: %+v", report.ComparisonContext)
+	}
 	if len(report.FieldComparisons) != 1 || report.FieldComparisons[0].Status != evidence.FieldUnavailable {
 		t.Fatalf("expected unavailable field comparison, got %+v", report.FieldComparisons)
 	}
@@ -206,5 +221,38 @@ func TestWorker_InvalidOperationRejected(t *testing.T) {
 	var we *workerError
 	if !errors.As(err, &we) || we.Code != "invalid_operation" || !strings.Contains(we.Message, "unknown_operation") {
 		t.Fatalf("unexpected error: %v", err)
+	}
+}
+
+func TestWorker_CompareV1_PopulatesComparisonContext(t *testing.T) {
+	xdrBytes := makeSyntheticLedgerV0XDR(t, 212, 21)
+	manifestPath, inputRoot, relObjPath, outDir, _ := makeSyntheticCorpusAndManifest(t, xdrBytes, 212)
+	cfg := runConfig{
+		ManifestPath:      manifestPath,
+		InputRoot:         inputRoot,
+		InputObject:       relObjPath,
+		OutputDir:         outDir,
+		CompareAdapters:   "go-ingest,js-xdr",
+		JSONOutput:        true,
+		TimeoutMs:         adapter.DefaultTimeoutMs,
+		MaxInputBytes:     adapter.MaxInputBytes,
+		MaxOutputBytes:    adapter.MaxOutputBytes,
+		adapterBinaryPath: testGoIngestBin,
+	}
+	cmpBytes, exitCode, err := executeCompare(context.Background(), cfg, discardLogger())
+	if err != nil {
+		t.Fatalf("executeCompare(v1) failed: %v", err)
+	}
+	if exitCode != exitOK {
+		t.Fatalf("exitCode = %d, want %d", exitCode, exitOK)
+	}
+	report, err := evidence.DecodeAndValidateComparisonReportV2(cmpBytes)
+	if err != nil {
+		t.Fatalf("DecodeAndValidateComparisonReportV2: %v", err)
+	}
+	if report.ComparisonContext == nil ||
+		report.ComparisonContext.Operation != adapter.OperationDecodeLedgerMeta ||
+		report.ComparisonContext.ProjectionVersion != adapter.ProjectionVersion {
+		t.Fatalf("unexpected v1 comparison_context: %+v", report.ComparisonContext)
 	}
 }

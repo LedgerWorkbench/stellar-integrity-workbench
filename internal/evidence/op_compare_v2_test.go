@@ -205,6 +205,10 @@ func TestCompareOperationProjectionsMulti_AgreementDisagreementsAndBounds(t *tes
 			Classification: domain.ClassificationSyntheticFixture,
 			CreatedAt:      time.Now().UTC().Format(time.RFC3339),
 			Status:         status,
+			ComparisonContext: &evidence.ComparisonContext{
+				Operation:         adapter.OperationDecodeLedgerOperations,
+				ProjectionVersion: adapter.OperationProjectionVersion,
+			},
 			Input: evidence.ComparisonInput{
 				SHA256:     strings.Repeat("bb", 32),
 				ByteLength: 1024,
@@ -224,8 +228,54 @@ func TestCompareOperationProjectionsMulti_AgreementDisagreementsAndBounds(t *tes
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, err := evidence.DecodeAndValidateComparisonReportV2(raw); err != nil {
+		decoded, err := evidence.DecodeAndValidateComparisonReportV2(raw)
+		if err != nil {
 			t.Fatalf("DecodeAndValidateComparisonReportV2 failed: %v", err)
+		}
+		if decoded.ComparisonContext == nil ||
+			decoded.ComparisonContext.Operation != adapter.OperationDecodeLedgerOperations ||
+			decoded.ComparisonContext.ProjectionVersion != adapter.OperationProjectionVersion {
+			t.Fatalf("unexpected comparison_context: %+v", decoded.ComparisonContext)
+		}
+
+		// Legacy v2.0.0 report without comparison_context remains valid
+		legacyReport := *report
+		legacyReport.ComparisonContext = nil
+		legacyRaw, _ := json.MarshalIndent(&legacyReport, "", "  ")
+		if _, err := evidence.DecodeAndValidateComparisonReportV2(legacyRaw); err != nil {
+			t.Fatalf("legacy v2.0.0 report without comparison_context failed: %v", err)
+		}
+
+		// Mismatched operation/projection_version rejected
+		badPair := *report
+		badPair.ComparisonContext = &evidence.ComparisonContext{
+			Operation:         adapter.OperationDecodeLedgerOperations,
+			ProjectionVersion: adapter.ProjectionVersion,
+		}
+		badPairRaw, _ := json.MarshalIndent(&badPair, "", "  ")
+		if _, err := evidence.DecodeAndValidateComparisonReportV2(badPairRaw); !errors.Is(err, evidence.ErrManifestInvalid) {
+			t.Fatalf("expected ErrManifestInvalid for mismatched comparison_context, got %v", err)
+		}
+
+		// Missing required projection_version inside comparison_context rejected by schema
+		missingFieldRaw := bytes.ReplaceAll(
+			raw,
+			[]byte(`"projection_version": "ops-1"`),
+			[]byte(`"extra_field": "x"`),
+		)
+		if _, err := evidence.DecodeAndValidateComparisonReportV2(missingFieldRaw); !errors.Is(err, evidence.ErrManifestInvalid) {
+			t.Fatalf("expected ErrManifestInvalid for invalid comparison_context schema, got %v", err)
+		}
+
+		// Unknown operation rejected
+		badOp := *report
+		badOp.ComparisonContext = &evidence.ComparisonContext{
+			Operation:         "unknown_op",
+			ProjectionVersion: "ops-1",
+		}
+		badOpRaw, _ := json.MarshalIndent(&badOp, "", "  ")
+		if _, err := evidence.DecodeAndValidateComparisonReportV2(badOpRaw); !errors.Is(err, evidence.ErrManifestInvalid) {
+			t.Fatalf("expected ErrManifestInvalid for unknown operation, got %v", err)
 		}
 
 		oversized := make([]byte, evidence.MaxManifestBytes+1)

@@ -448,22 +448,31 @@ func executeCompare(ctx context.Context, cfg runConfig, logger *slog.Logger) ([]
 		}
 	}
 
+	cmpCtx := &evidence.ComparisonContext{
+		Operation:         adapter.OperationDecodeLedgerMeta,
+		ProjectionVersion: adapter.ProjectionVersion,
+	}
 	limitations := []string{
 		"cross-SDK comparison evaluates LedgerSemanticProjection v1 fields; non-projected raw XDR fields are outside v1 projection scope",
 	}
 	if cfg.Operation == adapter.OperationDecodeLedgerOperations {
+		cmpCtx = &evidence.ComparisonContext{
+			Operation:         adapter.OperationDecodeLedgerOperations,
+			ProjectionVersion: adapter.OperationProjectionVersion,
+		}
 		limitations = []string{
 			"cross-SDK comparison evaluates OperationSemanticProjection (ops-1) fields via operation decode_ledger_operations; non-projected raw XDR fields are outside ops-1 scope",
 		}
 	}
 
 	report := &evidence.ComparisonReportV2{
-		SchemaVersion:  evidence.ComparisonSchemaVersionV2,
-		ComparisonID:   comparisonID,
-		CaseID:         domainCase.CaseID,
-		Classification: domainCase.Classification,
-		CreatedAt:      time.Now().UTC().Format(time.RFC3339Nano),
-		Status:         status,
+		SchemaVersion:     evidence.ComparisonSchemaVersionV2,
+		ComparisonID:      comparisonID,
+		CaseID:            domainCase.CaseID,
+		Classification:    domainCase.Classification,
+		CreatedAt:         time.Now().UTC().Format(time.RFC3339Nano),
+		Status:            status,
+		ComparisonContext: cmpCtx,
 		Input: evidence.ComparisonInput{
 			SHA256:     verifiedInput.SHA256(),
 			ByteLength: verifiedInput.ByteLength(),
