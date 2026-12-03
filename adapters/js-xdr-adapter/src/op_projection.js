@@ -40,22 +40,9 @@ export function buildOperationProjection(decoded, observers = undefined) {
     );
   }
 
-  // Bounded pre-check: count envelopes directly from XDR structures before any
-  // operation-summary traversal, envelope classification, or operation counting.
-  const envelopeCount = countTxSetEnvelopesBounded(
-    outerVariant,
-    meta,
-    MAX_PROJECTED_OPERATION_TXS,
-  );
-  if (envelopeCount > MAX_PROJECTED_OPERATION_TXS) {
-    throw new AdapterError(
-      EXIT_DECODE_ERROR,
-      "projection",
-      "projection_limit_exceeded",
-      `tx_set envelope count ${envelopeCount} exceeds MaxProjectedOperationTxs (${MAX_PROJECTED_OPERATION_TXS})`,
-      "succeeded",
-    );
-  }
+  // Count all transaction-set envelopes without applying the 32-entry
+  // tx_processing limit; verify safe integer and uint32 bounds.
+  const envelopeCount = countTxSetEnvelopes(outerVariant, meta);
 
   const ledger = extractLedgerHeaderProjection(meta);
   const txSetSummary = buildTxSetSummary(outerVariant, meta, envelopeCount, observers);
@@ -135,10 +122,26 @@ function extractLedgerHeaderProjection(meta) {
   };
 }
 
-function countTxSetEnvelopesBounded(outerVariant, meta, maxTxs) {
+const MAX_UINT32 = 0xffffffff;
+
+function addUint32Count(cur, n) {
+  const next = cur + n;
+  if (!Number.isSafeInteger(next) || next < 0 || next > MAX_UINT32) {
+    throw new AdapterError(
+      EXIT_DECODE_ERROR,
+      "decode",
+      "tx_count_overflow",
+      `tx_set envelope count ${next} exceeds uint32 range`,
+      "invalid_input",
+    );
+  }
+  return next;
+}
+
+function countTxSetEnvelopes(outerVariant, meta) {
   if (outerVariant === 0) {
     const txs = meta?.txSet?.txs;
-    return Array.isArray(txs) ? txs.length : 0;
+    return Array.isArray(txs) ? addUint32Count(0, txs.length) : 0;
   }
   const ts = meta?.txSet;
   if (!ts || ts.type !== "v1TxSet" || !ts.v1TxSet) {
@@ -151,10 +154,7 @@ function countTxSetEnvelopesBounded(outerVariant, meta, maxTxs) {
       for (const comp of ph.v0Components ?? []) {
         const txs = comp?.txsMaybeDiscountedFee?.txs;
         if (Array.isArray(txs)) {
-          count += txs.length;
-          if (count > maxTxs) {
-            return count;
-          }
+          count = addUint32Count(count, txs.length);
         }
       }
     } else if (ph.type === "parallelTxsComponent") {
@@ -162,10 +162,7 @@ function countTxSetEnvelopesBounded(outerVariant, meta, maxTxs) {
       for (const stage of stages) {
         for (const cluster of stage) {
           if (Array.isArray(cluster)) {
-            count += cluster.length;
-            if (count > maxTxs) {
-              return count;
-            }
+            count = addUint32Count(count, cluster.length);
           }
         }
       }

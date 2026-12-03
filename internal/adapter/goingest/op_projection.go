@@ -2,6 +2,7 @@ package goingest
 
 import (
 	"fmt"
+	"math"
 
 	"github.com/LedgerWorkbench/stellar-integrity-workbench/internal/adapter"
 	"github.com/stellar/go-stellar-sdk/xdr"
@@ -36,16 +37,12 @@ func buildOperationProjectionWithObserver(decoded *DecodedLedgerMeta, obs *opPro
 		return nil, err
 	}
 
-	// Bounded pre-check: count envelopes directly from XDR structures before any
-	// operation-summary traversal, envelope classification, or operation counting.
-	envCount, err := countTxSetEnvelopesBounded(&decoded.Meta, adapter.MaxProjectedOperationTxs)
+	// Count all transaction-set envelopes directly from XDR structures without
+	// allocating an intermediate envelope collection. The 32-entry limit applies
+	// only to tx_processing, not tx_set_summary.
+	envCount, err := countTxSetEnvelopes(&decoded.Meta)
 	if err != nil {
 		return nil, err
-	}
-	if envCount > adapter.MaxProjectedOperationTxs {
-		return nil, newError(ErrProjectionLimitExceeded, "projection", "projection_limit_exceeded",
-			fmt.Sprintf("tx_set envelope count %d exceeds MaxProjectedOperationTxs (%d)",
-				envCount, adapter.MaxProjectedOperationTxs), nil)
 	}
 
 	txSetSummary, err := buildTxSetSummary(&decoded.Meta, envCount, obs)
@@ -81,34 +78,43 @@ func buildOperationProjectionWithObserver(decoded *DecodedLedgerMeta, obs *opPro
 	return out, nil
 }
 
-func countTxSetEnvelopesBounded(lcm *xdr.LedgerCloseMeta, maxTxs int) (int, error) {
+func addUint32Count(cur uint32, n int) (uint32, error) {
+	if n < 0 || uint64(n) > math.MaxUint32-uint64(cur) {
+		return 0, newError(ErrXDRDecodeFailed, "decode", "tx_count_overflow",
+			"transaction-set envelope count exceeds uint32 range", nil)
+	}
+	return cur + uint32(n), nil
+}
+
+func countTxSetEnvelopes(lcm *xdr.LedgerCloseMeta) (uint32, error) {
 	switch lcm.V {
 	case 0:
-		return len(lcm.MustV0().TxSet.Txs), nil
+		return addUint32Count(0, len(lcm.MustV0().TxSet.Txs))
 	case 1:
-		return countGeneralizedEnvelopesBounded(lcm.MustV1().TxSet, maxTxs), nil
+		return countGeneralizedEnvelopes(lcm.MustV1().TxSet)
 	case 2:
-		return countGeneralizedEnvelopesBounded(lcm.MustV2().TxSet, maxTxs), nil
+		return countGeneralizedEnvelopes(lcm.MustV2().TxSet)
 	default:
 		return 0, newError(ErrUnsupportedXDRVariant, "decode", "unsupported_lcm_variant",
 			fmt.Sprintf("unsupported LedgerCloseMeta outer variant V=%d", lcm.V), nil)
 	}
 }
 
-func countGeneralizedEnvelopesBounded(ts xdr.GeneralizedTransactionSet, maxTxs int) int {
+func countGeneralizedEnvelopes(ts xdr.GeneralizedTransactionSet) (uint32, error) {
 	if ts.V != 1 || ts.V1TxSet == nil {
-		return 0
+		return 0, nil
 	}
-	count := 0
+	var count uint32
 	for _, ph := range ts.V1TxSet.Phases {
 		switch ph.V {
 		case 0:
 			if ph.V0Components != nil {
 				for _, c := range *ph.V0Components {
 					if c.TxsMaybeDiscountedFee != nil {
-						count += len(c.TxsMaybeDiscountedFee.Txs)
-						if count > maxTxs {
-							return count
+						var err error
+						count, err = addUint32Count(count, len(c.TxsMaybeDiscountedFee.Txs))
+						if err != nil {
+							return 0, err
 						}
 					}
 				}
@@ -117,25 +123,26 @@ func countGeneralizedEnvelopesBounded(ts xdr.GeneralizedTransactionSet, maxTxs i
 			if ph.ParallelTxsComponent != nil {
 				for _, stage := range ph.ParallelTxsComponent.ExecutionStages {
 					for _, cluster := range stage {
-						count += len(cluster)
-						if count > maxTxs {
-							return count
+						var err error
+						count, err = addUint32Count(count, len(cluster))
+						if err != nil {
+							return 0, err
 						}
 					}
 				}
 			}
 		}
 	}
-	return count
+	return count, nil
 }
 
-func buildTxSetSummary(lcm *xdr.LedgerCloseMeta, envelopeCount int, obs *opProjectionObserver) (adapter.TxSetSummaryProjection, error) {
+func buildTxSetSummary(lcm *xdr.LedgerCloseMeta, envelopeCount uint32, obs *opProjectionObserver) (adapter.TxSetSummaryProjection, error) {
 	if obs != nil && obs.onSummaryStart != nil {
 		obs.onSummaryStart()
 	}
 
 	summary := adapter.TxSetSummaryProjection{
-		EnvelopeCount: uint32(envelopeCount),
+		EnvelopeCount: envelopeCount,
 		OpTypeCounts:  map[string]uint32{},
 	}
 

@@ -71,20 +71,9 @@ pub fn build_operation_projection_with_observers(
     lcm: &LedgerCloseMeta,
     observers: &mut OpProjectionObservers<'_>,
 ) -> Result<OperationSemanticProjection, AdapterError> {
-    // Bounded pre-check: count envelopes directly from XDR structures before any
-    // operation-summary traversal, envelope classification, or operation counting.
-    let envelope_count = count_tx_set_envelopes_bounded(lcm, MAX_PROJECTED_OPERATION_TXS)?;
-    if envelope_count > MAX_PROJECTED_OPERATION_TXS {
-        return Err(AdapterError::new(
-            EXIT_DECODE_ERROR,
-            "projection",
-            "projection_limit_exceeded",
-            format!(
-                "tx_set envelope count {envelope_count} exceeds MaxProjectedOperationTxs ({MAX_PROJECTED_OPERATION_TXS})"
-            ),
-            "success",
-        ));
-    }
+    // Count all transaction-set envelopes without applying the 32-entry
+    // tx_processing limit; ensure the count fits u32.
+    let envelope_count = count_tx_set_envelopes(lcm)?;
 
     let (outer_variant, header_entry) = match lcm {
         LedgerCloseMeta::V0(v0) => (0_u32, &v0.ledger_header),
@@ -156,21 +145,23 @@ fn extract_ledger_projection(
     })
 }
 
-fn count_tx_set_envelopes_bounded(
-    lcm: &LedgerCloseMeta,
-    max_txs: usize,
-) -> Result<usize, AdapterError> {
+fn count_tx_set_envelopes(lcm: &LedgerCloseMeta) -> Result<u32, AdapterError> {
     match lcm {
-        LedgerCloseMeta::V0(v0) => Ok(v0.tx_set.txs.len()),
-        LedgerCloseMeta::V1(v1) => count_generalized_envelopes_bounded(&v1.tx_set, max_txs),
-        LedgerCloseMeta::V2(v2) => count_generalized_envelopes_bounded(&v2.tx_set, max_txs),
+        LedgerCloseMeta::V0(v0) => u32::try_from(v0.tx_set.txs.len()).map_err(|_| {
+            AdapterError::new(
+                EXIT_DECODE_ERROR,
+                "decode",
+                "tx_count_overflow",
+                "transaction count exceeds u32 range",
+                "invalid_input",
+            )
+        }),
+        LedgerCloseMeta::V1(v1) => count_generalized_envelopes(&v1.tx_set),
+        LedgerCloseMeta::V2(v2) => count_generalized_envelopes(&v2.tx_set),
     }
 }
 
-fn count_generalized_envelopes_bounded(
-    tx_set: &GeneralizedTransactionSet,
-    max_txs: usize,
-) -> Result<usize, AdapterError> {
+fn count_generalized_envelopes(tx_set: &GeneralizedTransactionSet) -> Result<u32, AdapterError> {
     let GeneralizedTransactionSet::V1(v1) = tx_set;
     let mut count: usize = 0;
     for phase in v1.phases.iter() {
@@ -187,9 +178,6 @@ fn count_generalized_envelopes_bounded(
                             "invalid_input",
                         )
                     })?;
-                    if count > max_txs {
-                        return Ok(count);
-                    }
                 }
             }
             TransactionPhase::V1(parallel) => {
@@ -204,15 +192,20 @@ fn count_generalized_envelopes_bounded(
                                 "invalid_input",
                             )
                         })?;
-                        if count > max_txs {
-                            return Ok(count);
-                        }
                     }
                 }
             }
         }
     }
-    Ok(count)
+    u32::try_from(count).map_err(|_| {
+        AdapterError::new(
+            EXIT_DECODE_ERROR,
+            "decode",
+            "tx_count_overflow",
+            "transaction count exceeds u32 range",
+            "invalid_input",
+        )
+    })
 }
 
 fn for_each_tx_set_envelope<F>(lcm: &LedgerCloseMeta, mut f: F) -> Result<(), AdapterError>
@@ -294,22 +287,12 @@ fn accumulate_ops(
 
 fn build_tx_set_summary(
     lcm: &LedgerCloseMeta,
-    envelope_count: usize,
+    envelope_count: u32,
     observers: &mut OpProjectionObservers<'_>,
 ) -> Result<TxSetSummaryProjection, AdapterError> {
     if let Some(cb) = observers.on_summary_start.as_deref_mut() {
         cb();
     }
-
-    let envelope_count_u32 = u32::try_from(envelope_count).map_err(|_| {
-        AdapterError::new(
-            EXIT_DECODE_ERROR,
-            "projection",
-            "tx_count_overflow",
-            "envelope_count exceeds u32 range",
-            "invalid_input",
-        )
-    })?;
 
     let mut env_counts = EnvelopeTypeCounts {
         tx_v0: 0,
@@ -357,7 +340,7 @@ fn build_tx_set_summary(
     })?;
 
     Ok(TxSetSummaryProjection {
-        envelope_count: envelope_count_u32,
+        envelope_count,
         envelope_type_counts: env_counts,
         muxed_source_count,
         op_type_counts,
@@ -1037,7 +1020,63 @@ mod tests {
         assert_eq!(proj32.tx_set_summary.envelope_count, 32);
         assert_eq!(proj32.tx_processing.len(), 32);
 
-        // 33 txs rejected before summary or tx_processing
+        // More than 32 envelopes (40) with 32 tx_processing entries across V0, V1, and V2: accepted & full envelope count preserved
+        let envs40: Vec<_> = (0..40).map(|_| make_tx_v1(vec![], false)).collect();
+        let lcm40_v0 = make_lcm_v0(envs40.clone(), procs32.clone(), 400);
+        let proj40_v0 = build_operation_projection(&lcm40_v0).unwrap();
+        assert_eq!(proj40_v0.tx_set_summary.envelope_count, 40);
+        assert_eq!(proj40_v0.tx_set_summary.envelope_type_counts.tx, 40);
+        assert_eq!(proj40_v0.tx_processing.len(), 32);
+
+        let lcm40_v1 = make_lcm_v1(
+            vec![TransactionPhase::V0(
+                vec![TxSetComponent::TxsetCompTxsMaybeDiscountedFee(
+                    TxSetComponentTxsMaybeDiscountedFee {
+                        base_fee: None,
+                        txs: envs40.clone().try_into().unwrap(),
+                    },
+                )]
+                .try_into()
+                .unwrap(),
+            )],
+            procs32.clone(),
+            401,
+        );
+        let proj40_v1 = build_operation_projection(&lcm40_v1).unwrap();
+        assert_eq!(proj40_v1.tx_set_summary.envelope_count, 40);
+        assert_eq!(proj40_v1.tx_set_summary.envelope_type_counts.tx, 40);
+        assert_eq!(proj40_v1.tx_processing.len(), 32);
+
+        let procs32_v2: Vec<_> = (0..32)
+            .map(|i| TransactionResultMetaV1 {
+                ext: ExtensionPoint::V0,
+                result: make_res_pair(
+                    i as u8,
+                    TransactionResultResult::TxSuccess(Vec::new().try_into().unwrap()),
+                ),
+                fee_processing: Vec::new().try_into().unwrap(),
+                tx_apply_processing: make_tx_meta(4, 0),
+                post_tx_apply_fee_processing: Vec::new().try_into().unwrap(),
+            })
+            .collect();
+        let lcm40_v2 = make_lcm_v2(
+            vec![TransactionPhase::V1(ParallelTxsComponent {
+                base_fee: None,
+                execution_stages: vec![ParallelTxExecutionStage(
+                    vec![envs40.try_into().unwrap()].try_into().unwrap(),
+                )]
+                .try_into()
+                .unwrap(),
+            })],
+            procs32_v2,
+            402,
+        );
+        let proj40_v2 = build_operation_projection(&lcm40_v2).unwrap();
+        assert_eq!(proj40_v2.tx_set_summary.envelope_count, 40);
+        assert_eq!(proj40_v2.tx_set_summary.envelope_type_counts.tx, 40);
+        assert_eq!(proj40_v2.tx_processing.len(), 32);
+
+        // 33 processing entries: summary runs, but tx_processing rejects BEFORE on_tx_processing_start
         let mut envs33 = envs32.clone();
         envs33.push(make_tx_v1(vec![], false));
         let mut procs33 = procs32.clone();
@@ -1062,7 +1101,7 @@ mod tests {
         )
         .unwrap_err();
         assert_eq!(err.code, "projection_limit_exceeded");
-        assert!(!summary_called);
+        assert!(summary_called);
         assert!(!proc_called);
 
         // 32 envelopes in tx_set, 33 entries in tx_processing rejected before on_tx_processing_start

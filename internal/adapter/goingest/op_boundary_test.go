@@ -10,6 +10,10 @@ import (
 )
 
 func makeBoundaryLCM(t *testing.T, outerV int32, count int) *DecodedLedgerMeta {
+	return makeBoundaryLCMWithCounts(t, outerV, count, count)
+}
+
+func makeBoundaryLCMWithCounts(t *testing.T, outerV int32, envCount, procCount int) *DecodedLedgerMeta {
 	t.Helper()
 
 	var key xdr.Uint256
@@ -50,12 +54,14 @@ func makeBoundaryLCM(t *testing.T, outerV int32, count int) *DecodedLedgerMeta {
 	var lcm xdr.LedgerCloseMeta
 	switch outerV {
 	case 0:
-		envs := make([]xdr.TransactionEnvelope, count)
-		procs := make([]xdr.TransactionResultMeta, count)
-		for i := 0; i < count; i++ {
+		envs := make([]xdr.TransactionEnvelope, envCount)
+		for i := 0; i < envCount; i++ {
+			envs[i] = env
+		}
+		procs := make([]xdr.TransactionResultMeta, procCount)
+		for i := 0; i < procCount; i++ {
 			var h xdr.Hash
 			h[0] = byte(i + 1)
-			envs[i] = env
 			procs[i] = xdr.TransactionResultMeta{
 				Result:            xdr.TransactionResultPair{TransactionHash: h, Result: res},
 				TxApplyProcessing: xdr.TransactionMeta{V: 0, Operations: &opsMeta},
@@ -70,12 +76,14 @@ func makeBoundaryLCM(t *testing.T, outerV int32, count int) *DecodedLedgerMeta {
 			},
 		}
 	case 1:
-		envs := make([]xdr.TransactionEnvelope, count)
-		procs := make([]xdr.TransactionResultMeta, count)
-		for i := 0; i < count; i++ {
+		envs := make([]xdr.TransactionEnvelope, envCount)
+		for i := 0; i < envCount; i++ {
+			envs[i] = env
+		}
+		procs := make([]xdr.TransactionResultMeta, procCount)
+		for i := 0; i < procCount; i++ {
 			var h xdr.Hash
 			h[0] = byte(i + 1)
-			envs[i] = env
 			procs[i] = xdr.TransactionResultMeta{
 				Result:            xdr.TransactionResultPair{TransactionHash: h, Result: res},
 				TxApplyProcessing: xdr.TransactionMeta{V: 3, V3: &xdr.TransactionMetaV3{Operations: opsMeta}},
@@ -101,12 +109,14 @@ func makeBoundaryLCM(t *testing.T, outerV int32, count int) *DecodedLedgerMeta {
 			},
 		}
 	case 2:
-		envs := make([]xdr.TransactionEnvelope, count)
-		procs := make([]xdr.TransactionResultMetaV1, count)
-		for i := 0; i < count; i++ {
+		envs := make([]xdr.TransactionEnvelope, envCount)
+		for i := 0; i < envCount; i++ {
+			envs[i] = env
+		}
+		procs := make([]xdr.TransactionResultMetaV1, procCount)
+		for i := 0; i < procCount; i++ {
 			var h xdr.Hash
 			h[0] = byte(i + 1)
-			envs[i] = env
 			procs[i] = xdr.TransactionResultMetaV1{
 				Result:            xdr.TransactionResultPair{TransactionHash: h, Result: res},
 				TxApplyProcessing: xdr.TransactionMeta{V: 4, V4: &xdr.TransactionMetaV4{Operations: opsMetaV2}},
@@ -136,11 +146,14 @@ func makeBoundaryLCM(t *testing.T, outerV int32, count int) *DecodedLedgerMeta {
 
 	var buf bytes.Buffer
 	if _, err := xdr.Marshal(&buf, lcm); err != nil {
-		t.Fatalf("xdr.Marshal(V%d, %d): %v", outerV, count, err)
+		t.Fatalf("xdr.Marshal(V%d, %d, %d): %v", outerV, envCount, procCount, err)
+	}
+	if envCount != procCount {
+		return &DecodedLedgerMeta{Meta: lcm, OuterVariant: outerV}
 	}
 	decoded, err := DecodeLedgerCloseMeta(buf.Bytes())
 	if err != nil {
-		t.Fatalf("DecodeLedgerCloseMeta(V%d, %d): %v", outerV, count, err)
+		t.Fatalf("DecodeLedgerCloseMeta(V%d, %d): %v", outerV, envCount, err)
 	}
 	return decoded
 }
@@ -167,7 +180,26 @@ func TestBuildOperationProjection_BoundedTxCountBeforeSummaryTraversal(t *testin
 				outerV, proj32.TxSetSummary.EnvelopeCount, len(proj32.TxProcessing))
 		}
 
-		// 33 transactions: rejected BEFORE operation-summary traversal and tx_processing projection.
+		// More than 32 envelopes (40) in tx_set: countTxSetEnvelopes and buildTxSetSummary accept and report full count (not truncated).
+		summaryCalls = 0
+		decoded40 := makeBoundaryLCM(t, outerV, 40)
+		envCount40, err := countTxSetEnvelopes(&decoded40.Meta)
+		if err != nil {
+			t.Fatalf("V%d countTxSetEnvelopes(40) failed: %v", outerV, err)
+		}
+		if envCount40 != 40 {
+			t.Fatalf("V%d countTxSetEnvelopes(40) = %d, want 40", outerV, envCount40)
+		}
+		summary40, err := buildTxSetSummary(&decoded40.Meta, envCount40, obs)
+		if err != nil {
+			t.Fatalf("V%d buildTxSetSummary(40) failed: %v", outerV, err)
+		}
+		if summaryCalls != 1 || summary40.EnvelopeCount != 40 || summary40.EnvelopeTypeCounts.TxV0 != 40 {
+			t.Fatalf("V%d buildTxSetSummary(40) unexpected: calls=%d env=%d tx_v0=%d",
+				outerV, summaryCalls, summary40.EnvelopeCount, summary40.EnvelopeTypeCounts.TxV0)
+		}
+
+		// 33 processing entries: summary traversal runs, but tx_processing is rejected BEFORE allocating/projecting entries.
 		summaryCalls = 0
 		procCalls = 0
 		decoded33 := makeBoundaryLCM(t, outerV, adapter.MaxProjectedOperationTxs+1)
@@ -179,8 +211,8 @@ func TestBuildOperationProjection_BoundedTxCountBeforeSummaryTraversal(t *testin
 		if !errors.As(err, &ge) || ge.Code != "projection_limit_exceeded" {
 			t.Fatalf("V%d count=33 expected code projection_limit_exceeded, got %v", outerV, err)
 		}
-		if summaryCalls != 0 || procCalls != 0 {
-			t.Fatalf("V%d count=33 expected summary=0 proc=0 (early rejection), got summary=%d proc=%d",
+		if summaryCalls != 1 || procCalls != 0 {
+			t.Fatalf("V%d count=33 expected summary=1 proc=0 (early tx_processing rejection), got summary=%d proc=%d",
 				outerV, summaryCalls, procCalls)
 		}
 

@@ -10,8 +10,8 @@ This document specifies the `ops-1` operation-level semantic projection (`intern
   - `xdr_type`: `"LedgerCloseMeta"` (`const`)
   - `outer_variant`: `0`, `1`, or `2` (`int32`)
   - `ledger`: `{ sequence, protocol_version, close_time_unix, ledger_hash, previous_ledger_hash }`
-  - `tx_set_summary`: `{ envelope_count, envelope_type_counts: { tx_v0, tx, fee_bump }, op_type_counts: map<OperationType, uint32>, muxed_source_count }`
-  - `tx_processing`: ordered array (in `tx_processing` application order, `<= 32` entries) of `{ tx_hash, tx_result_code, has_inner_result, inner_tx_result_code, tx_meta_version, op_meta_count, op_result_codes[] }`.
+  - `tx_set_summary`: `{ envelope_count, envelope_type_counts: { tx_v0, tx, fee_bump }, op_type_counts: map<OperationType, uint32>, muxed_source_count }` — summarizes the **complete** transaction set; envelope counting must not silently truncate and must remain representable by the contract's `uint32` fields (`0..=4294967295`).
+  - `tx_processing`: ordered array (in `tx_processing` application order, `<= 32` entries; the 32-entry limit applies **only** to `tx_processing`, not `tx_set_summary`) of `{ tx_hash, tx_result_code, has_inner_result, inner_tx_result_code, tx_meta_version, op_meta_count, op_result_codes[] }`.
 - **Nullability, Empty Arrays, and Canonical Hashing:**
   - `inner_tx_result_code` is nullable (`string | null`): non-null iff `has_inner_result == true` (`txFEE_BUMP_INNER_SUCCESS` or `txFEE_BUMP_INNER_FAILED`); `null` otherwise.
   - `tx_processing` and `op_result_codes` must be JSON arrays (`[]` when empty, never `null`); `op_type_counts` must be a JSON object (`{}` when empty).

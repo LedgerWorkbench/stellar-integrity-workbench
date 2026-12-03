@@ -463,7 +463,99 @@ test("enforces 32/33 tx_set and tx_processing bounds before summary/processing t
   assert.equal(proj32.tx_set_summary.envelope_count, 32);
   assert.equal(proj32.tx_processing.length, 32);
 
-  // 33 envelopes in tx_set (and 33 procs) must fail before onSummaryStart
+  // More than 32 envelopes (40) with 32 tx_processing entries across V0, V1, and V2: accepted & full envelope count preserved
+  const envs40 = [...envs32, ...Array.from({ length: 8 }, () => makeTxV1Envelope([]))];
+  const decoded40V0 = {
+    outerVariant: 0,
+    meta: {
+      ...decodeLedgerCloseMeta(Buffer.from(lcm32.toXDR())).meta,
+      txSet: {
+        ...decodeLedgerCloseMeta(Buffer.from(lcm32.toXDR())).meta.txSet,
+        txs: envs40,
+      },
+    },
+  };
+  const proj40V0 = buildOperationProjection(decoded40V0);
+  assert.equal(proj40V0.tx_set_summary.envelope_count, 40);
+  assert.equal(proj40V0.tx_set_summary.envelope_type_counts.tx, 40);
+  assert.equal(proj40V0.tx_processing.length, 32);
+
+  const procs40V1 = [
+    ...procs32,
+    ...Array.from({ length: 8 }, (_, i) =>
+      new xdr.TransactionResultMeta({
+        result: makeTxResultPair(32 + i, xdr.TransactionResultResult.txSuccess([])),
+        feeProcessing: [],
+        txApplyProcessing: makeTxMeta(0, 0),
+      }),
+    ),
+  ];
+  const decoded40V1Full = decodeLedgerCloseMeta(
+    Buffer.from(
+      makeLcmV1(
+        [
+          xdr.TransactionPhase.v0Components([
+            xdr.TxSetComponent.txsetCompTxsMaybeDiscountedFee(
+              new xdr.TxSetComponentTxsMaybeDiscountedFee({
+                baseFee: null,
+                txs: envs40,
+              }),
+            ),
+          ]),
+        ],
+        procs40V1,
+      ).toXDR(),
+    ),
+  );
+  const decoded40V1 = {
+    outerVariant: 1,
+    meta: {
+      ...decoded40V1Full.meta,
+      txProcessing: decoded40V1Full.meta.txProcessing.slice(0, 32),
+    },
+  };
+  const proj40V1 = buildOperationProjection(decoded40V1);
+  assert.equal(proj40V1.tx_set_summary.envelope_count, 40);
+  assert.equal(proj40V1.tx_set_summary.envelope_type_counts.tx, 40);
+  assert.equal(proj40V1.tx_processing.length, 32);
+
+  const procs40V2 = Array.from({ length: 40 }, (_, i) =>
+    new xdr.TransactionResultMetaV1({
+      ext: xdr.ExtensionPoint.fromXdrObject({ v: 0 }),
+      result: makeTxResultPair(i, xdr.TransactionResultResult.txSuccess([])),
+      feeProcessing: [],
+      txApplyProcessing: makeTxMeta(4, 0),
+      postTxApplyFeeProcessing: [],
+    }),
+  );
+  const decoded40V2Full = decodeLedgerCloseMeta(
+    Buffer.from(
+      makeLcmV2(
+        [
+          xdr.TransactionPhase.parallelTxsComponent(
+            new xdr.ParallelTxsComponent({
+              baseFee: null,
+              executionStages: [[envs40]],
+            }),
+          ),
+        ],
+        procs40V2,
+      ).toXDR(),
+    ),
+  );
+  const decoded40V2 = {
+    outerVariant: 2,
+    meta: {
+      ...decoded40V2Full.meta,
+      txProcessing: decoded40V2Full.meta.txProcessing.slice(0, 32),
+    },
+  };
+  const proj40V2 = buildOperationProjection(decoded40V2);
+  assert.equal(proj40V2.tx_set_summary.envelope_count, 40);
+  assert.equal(proj40V2.tx_set_summary.envelope_type_counts.tx, 40);
+  assert.equal(proj40V2.tx_processing.length, 32);
+
+  // 33 envelopes + 33 procs: summary runs, but tx_processing rejects BEFORE onTxProcessingStart
   const envs33 = [...envs32, makeTxV1Envelope([])];
   const procs33 = [
     ...procs32,
@@ -493,7 +585,7 @@ test("enforces 32/33 tx_set and tx_processing bounds before summary/processing t
       return true;
     },
   );
-  assert.equal(summaryCalled, false);
+  assert.equal(summaryCalled, true);
   assert.equal(procCalled, false);
 
   // 32 envelopes in tx_set, 33 entries in tx_processing (direct decoded object) must fail before onTxProcessingStart
