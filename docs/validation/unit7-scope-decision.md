@@ -2,7 +2,7 @@
 
 - **Repository:** `LedgerWorkbench/stellar-integrity-workbench`
 - **Branch:** `feat/phase9-operation-conformance`
-- **Reviewed HEAD:** `196de7efd97a7cea9734893febdcbc246d92cf78`
+- **Reviewed HEAD:** `b1f6a20bfe3abface11430e3b063b8eda8a207c9` (reconciling prior review at `196de7efd97a7cea9734893febdcbc246d92cf78` with reproduced Testnet evidence)
 - **Date:** 2026-12-03
 - **Status:** Unit 7 **OPEN** — Project-owner scope decision required (do not proceed to Unit 8 without explicit sign-off or additional retrieval).
 
