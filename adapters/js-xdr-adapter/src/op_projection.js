@@ -358,12 +358,15 @@ function buildTxProcessingEntries(meta, observers) {
     observers.onTxProcessingStart();
   }
 
-  const entries = [];
+  // Pass 1 (bounded preflight): validate entries, identify applicable operation-result
+  // arrays, and enforce MaxProjectedOperationsTotal before mapping result codes or
+  // constructing projected entries.
+  const inspectedItems = [];
   let totalOps = 0;
 
   for (let i = 0; i < procs.length; i++) {
-    const entry = projectTxProcessingItem(i, procs[i]);
-    totalOps += entry.op_result_codes.length;
+    const inspected = inspectTxProcessingItem(i, procs[i]);
+    totalOps += inspected.opResults.length;
     if (totalOps > MAX_PROJECTED_OPERATIONS_TOTAL) {
       throw new AdapterError(
         EXIT_DECODE_ERROR,
@@ -373,13 +376,24 @@ function buildTxProcessingEntries(meta, observers) {
         "succeeded",
       );
     }
-    entries.push(entry);
+    inspectedItems.push(inspected);
+  }
+
+  if (observers?.onTxResultMappingStart) {
+    observers.onTxResultMappingStart();
+  }
+
+  // Pass 2 (projection): construct projected entries and map operation-result codes
+  // only after the cumulative operation-result preflight has succeeded.
+  const entries = [];
+  for (let i = 0; i < inspectedItems.length; i++) {
+    entries.push(projectInspectedTxProcessingItem(i, inspectedItems[i]));
   }
 
   return entries;
 }
 
-function projectTxProcessingItem(idx, item) {
+function inspectTxProcessingItem(idx, item) {
   const resPair = item?.result;
   const txMeta = item?.txApplyProcessing;
   const outerRes = resPair?.result?.result;
@@ -425,6 +439,20 @@ function projectTxProcessingItem(idx, item) {
       opResults = outerRes.results;
     }
   }
+
+  return {
+    resPair,
+    txMeta,
+    outerCodeStr,
+    hasInner,
+    innerCodeStr,
+    opResults,
+  };
+}
+
+function projectInspectedTxProcessingItem(idx, inspected) {
+  const { resPair, txMeta, outerCodeStr, hasInner, innerCodeStr, opResults } =
+    inspected;
 
   const opResultCodes = [];
   for (let j = 0; j < opResults.length; j++) {

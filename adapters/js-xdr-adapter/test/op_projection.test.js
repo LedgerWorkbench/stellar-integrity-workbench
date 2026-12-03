@@ -554,7 +554,7 @@ test("enforces MaxProjectedOperationsTotal (200/201) and MaxOperationProjectionB
   );
   assert.equal(totalOps, MAX_PROJECTED_OPERATIONS_TOTAL);
 
-  // 201 ops -> rejected
+  // 201 ops (ordinary) -> rejected during preflight before mapping/array construction
   const envs201 = [...envs200, makeTxV1Envelope([makePaymentOp()])];
   const procs201 = [
     ...procs200,
@@ -565,14 +565,110 @@ test("enforces MaxProjectedOperationsTotal (200/201) and MaxOperationProjectionB
     }),
   ];
   const lcm201 = makeLcmV0(envs201, procs201);
+  let mappingStartedOrdinary = false;
   assert.throws(
-    () => buildOperationProjection(decodeLedgerCloseMeta(Buffer.from(lcm201.toXDR()))),
+    () =>
+      buildOperationProjection(decodeLedgerCloseMeta(Buffer.from(lcm201.toXDR())), {
+        onTxResultMappingStart: () => {
+          mappingStartedOrdinary = true;
+        },
+      }),
     (err) => {
       assert.ok(err instanceof AdapterError);
       assert.equal(err.code, "projection_limit_exceeded");
       return true;
     },
   );
+  assert.equal(mappingStartedOrdinary, false);
+
+  // Mixed ordinary (190 ops) + txBAD_SEQ (0 ops) + fee-bump inner (10 ops) = 200 ops -> accepted;
+  // adding 1 more op via fee-bump inner = 201 ops -> rejected before mapping
+  const makeFeeBumpInnerRes = (opResults) =>
+    xdr.TransactionResultResult.txFeeBumpInnerSuccess(
+      new xdr.InnerTransactionResultPair({
+        transactionHash: Buffer.alloc(32, 0xaa),
+        result: new xdr.InnerTransactionResult({
+          feeCharged: 50n,
+          result: xdr.InnerTransactionResultResult.txSuccess(opResults),
+          ext: xdr.TransactionResultExt.fromXdrObject({ v: 0 }),
+        }),
+      }),
+    );
+
+  const envsMixed200 = [
+    ...envs200.slice(0, 19),
+    makeTxV1Envelope([]),
+    makeFeeBumpEnvelope(Array.from({ length: 10 }, () => makePaymentOp())),
+  ];
+  const procsMixed200 = [
+    ...procs200.slice(0, 19),
+    new xdr.TransactionResultMeta({
+      result: makeTxResultPair(19, xdr.TransactionResultResult.txBadSeq()),
+      feeProcessing: [],
+      txApplyProcessing: makeTxMeta(0, 0),
+    }),
+    new xdr.TransactionResultMeta({
+      result: makeTxResultPair(
+        20,
+        makeFeeBumpInnerRes(Array.from({ length: 10 }, () => opSuccess)),
+      ),
+      feeProcessing: [],
+      txApplyProcessing: makeTxMeta(0, 10),
+    }),
+  ];
+  const lcmMixed200 = makeLcmV0(envsMixed200, procsMixed200);
+  let mappingStartedMixed200 = false;
+  const projMixed200 = buildOperationProjection(
+    decodeLedgerCloseMeta(Buffer.from(lcmMixed200.toXDR())),
+    {
+      onTxResultMappingStart: () => {
+        mappingStartedMixed200 = true;
+      },
+    },
+  );
+  assert.equal(mappingStartedMixed200, true);
+  assert.equal(
+    projMixed200.tx_processing.reduce((acc, e) => acc + e.op_result_codes.length, 0),
+    200,
+  );
+
+  const envsMixed201 = [
+    ...envs200.slice(0, 19),
+    makeTxV1Envelope([]),
+    makeFeeBumpEnvelope(Array.from({ length: 11 }, () => makePaymentOp())),
+  ];
+  const procsMixed201 = [
+    ...procs200.slice(0, 19),
+    new xdr.TransactionResultMeta({
+      result: makeTxResultPair(19, xdr.TransactionResultResult.txBadSeq()),
+      feeProcessing: [],
+      txApplyProcessing: makeTxMeta(0, 0),
+    }),
+    new xdr.TransactionResultMeta({
+      result: makeTxResultPair(
+        20,
+        makeFeeBumpInnerRes(Array.from({ length: 11 }, () => opSuccess)),
+      ),
+      feeProcessing: [],
+      txApplyProcessing: makeTxMeta(0, 11),
+    }),
+  ];
+  const lcmMixed201 = makeLcmV0(envsMixed201, procsMixed201);
+  let mappingStartedFeeBump201 = false;
+  assert.throws(
+    () =>
+      buildOperationProjection(decodeLedgerCloseMeta(Buffer.from(lcmMixed201.toXDR())), {
+        onTxResultMappingStart: () => {
+          mappingStartedFeeBump201 = true;
+        },
+      }),
+    (err) => {
+      assert.ok(err instanceof AdapterError);
+      assert.equal(err.code, "projection_limit_exceeded");
+      return true;
+    },
+  );
+  assert.equal(mappingStartedFeeBump201, false);
 
   // Byte budget > 24576: 25 txs * 8 long op result strings (~38 chars each -> > 24 KiB)
   const longOpRes = xdr.OperationResult.opInner(
