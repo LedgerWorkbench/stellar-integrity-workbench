@@ -2,7 +2,7 @@
 
 - **Repository:** `LedgerWorkbench/stellar-integrity-workbench`
 - **Branch:** `feat/phase9-operation-conformance`
-- **Reviewed HEAD:** `b1f6a20bfe3abface11430e3b063b8eda8a207c9` (reconciling prior review at `196de7efd97a7cea9734893febdcbc246d92cf78` with reproduced Testnet evidence)
+- **Reviewed HEAD:** `cd83a5a758b464d99c5afb52e8db9e079f7c9a4e` (current remote branch HEAD before this documentation research update)
 - **Date:** 2026-12-03
 - **Status:** Unit 7 **OPEN** — Project-owner scope decision required (do not proceed to Unit 8 without explicit sign-off or additional retrieval).
 
@@ -119,3 +119,31 @@ If the project owner declines Option A, Unit 7 remains open and requires the fol
 1. **Un-normalized `LedgerCloseMeta` source for `TransactionMeta` `V0`, `V1`, and `V3`:** Provide access to an un-normalized historical `LedgerCloseMeta` archive (or archival `stellar-core` replay, kept separate from Core-generated test goldens) containing `TransactionMetaV0`, `TransactionMetaV1`, and `TransactionMetaV3` ledgers within `ops-1` bounds (`<= 32` `tx_processing`, `<= 200` ops, `<= 24 KiB`).
 2. **Billing-enabled Hubble BigQuery execution (if Pubnet-only Ops `25`/`26` or `LedgerCloseMetaV1` is required):** Run bounded Queries A and B (after `--dry_run` cost check) in an environment with `bq`/`gcloud` and a user-owned GCP billing project, then retrieve qualifying Pubnet ledgers from AWS `v1.1`.
 3. **Fresh three-adapter verification:** Record retrieved fixture provenance in `docs/validation/historical-fixture-inventory.md` and run `TestWorker_CompareOps1_HistoricalFixtureFromEnv` plus the full Go/JS/Rust test suites.
+
+
+## 6. Captive Core Historical Replay Investigation (2026-12-03)
+
+**Finding:** The pinned repository dependency `github.com/stellar/go-stellar-sdk v0.9.0` includes a Captive Core backend that can prepare a bounded historical ledger range and return the complete `xdr.LedgerCloseMeta` for each ledger. Its `CaptiveCoreTomlParams.EmitVerboseMeta` option is hazardous for this task: when true, the SDK enables verbose metadata options and, on a sufficiently recent Core binary, can enable `BACKFILL_STELLAR_ASSET_EVENTS`. That flag causes transactions in protocols <=22 to emit `TransactionMetaV4`, defeating the historical-variant retrieval goal.
+
+**Required replay configuration:**
+- Use the repository-pinned `github.com/stellar/go-stellar-sdk v0.9.0` API and a Stellar Core binary that supports the historical protocol range.
+- Set `EmitVerboseMeta: false`, `EmitUnifiedEvents: false`, and `EmitUnifiedEventsBeforeProtocol22: false` explicitly.
+- Set `BackfillRestoreMeta` to an explicit pointer to `false`; this avoids the SDK's default behavior of enabling `BACKFILL_RESTORE_META` for sufficiently recent Core versions. This flag is separate from the metadata-version selector, but must be controlled for reproducibility.
+- Ensure the generated TOML has `EMIT_CLASSIC_EVENTS=false`, `BACKFILL_STELLAR_ASSET_EVENTS=false`, and `BACKFILL_RESTORE_META=false`. Inspect the marshaled TOML before starting Core; do not rely on implicit defaults.
+- Configure the network passphrase and trusted history archive URLs. Prepare a bounded range and retrieve each ledger's complete `LedgerCloseMeta` in ascending order. The SDK documentation warns that bounded Captive Core ranges currently require a full-trust history archive.
+- Persist each returned LCM as raw XDR, then inspect its nested `TransactionMeta` discriminants before running the existing historical parity test.
+
+**Version-targeting guidance:**
+- CAP-0001 introduced `TransactionMetaV1` for the sequence-number change; pre-CAP-0001 ledgers are candidates for `TransactionMetaV0`, while later pre-Soroban ledgers are candidates for `V1`.
+- Protocols 20–22 are the target era for `TransactionMetaV3`; Protocol 23+ emits V4 by default.
+- The protocol-era mapping is a candidate-selection guide, not a substitute for inspecting every nested XDR discriminant. The protocol version does not by itself prove that a ledger contains a desired TransactionMeta variant.
+
+**Verified source inspection (not a replay execution):**
+- Repository `go.mod` pins `github.com/stellar/go-stellar-sdk v0.9.0`.
+- Inspected `ingest/ledgerbackend/toml.go` at SDK tag `v0.9.0`: `EmitVerboseMeta` can enforce event-emission/backfill settings; `BackfillRestoreMeta` defaults to true when Core protocol support meets the SDK threshold unless explicitly overridden.
+- Stellar Core example configuration documents `BACKFILL_STELLAR_ASSET_EVENTS=false` as the default and explains that enabling it makes protocols <=22 emit `TransactionMetaV4`.
+- Stellar's Captive Core documentation describes historical bounded-range replay and complete per-ledger LCM delivery.
+
+**Execution status:** No Captive Core binary was available in this review environment and no historical range was replayed. No new fixture, hash, or parity result is claimed. Unit 7 remains **OPEN** pending actual V0, V1, and V3 captures and three-adapter parity.
+
+**Exact next execution task:** Run a bounded-range Captive Core retrieval using the explicit configuration above. Start with a narrow pre-CAP-0001 range for V0, a post-CAP-0001/pre-Protocol-20 range for V1, and a Protocol 20–22 range for V3. Inspect the actual nested discriminants, filter to the existing ops-1 bounds, persist authentic LCM XDR and provenance, then run `TestWorker_CompareOps1_HistoricalFixtureFromEnv` on each qualifying capture.
