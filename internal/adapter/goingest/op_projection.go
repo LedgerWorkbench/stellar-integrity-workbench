@@ -7,6 +7,10 @@ import (
 	"github.com/stellar/go-stellar-sdk/xdr"
 )
 
+// onOperationSummaryTraversal is an optional test seam invoked only when
+// buildTxSetSummary begins traversing envelopes after bounded count checks pass.
+var onOperationSummaryTraversal func()
+
 // BuildOperationProjection constructs a deterministic OperationSemanticProjection
 // ("ops-1") from a validated DecodedLedgerMeta without network_passphrase.
 func BuildOperationProjection(decoded *DecodedLedgerMeta) (proj *adapter.OperationSemanticProjection, err error) {
@@ -27,7 +31,19 @@ func BuildOperationProjection(decoded *DecodedLedgerMeta) (proj *adapter.Operati
 		return nil, err
 	}
 
-	txSetSummary, err := buildTxSetSummary(&decoded.Meta)
+	// Bounded pre-check: count envelopes directly from XDR structures before any
+	// operation-summary traversal, envelope classification, or operation counting.
+	envCount, err := countTxSetEnvelopesBounded(&decoded.Meta, adapter.MaxProjectedOperationTxs)
+	if err != nil {
+		return nil, err
+	}
+	if envCount > adapter.MaxProjectedOperationTxs {
+		return nil, newError(ErrProjectionLimitExceeded, "projection", "projection_limit_exceeded",
+			fmt.Sprintf("tx_set envelope count %d exceeds MaxProjectedOperationTxs (%d)",
+				envCount, adapter.MaxProjectedOperationTxs), nil)
+	}
+
+	txSetSummary, err := buildTxSetSummary(&decoded.Meta, envCount)
 	if err != nil {
 		return nil, err
 	}
@@ -60,51 +76,86 @@ func BuildOperationProjection(decoded *DecodedLedgerMeta) (proj *adapter.Operati
 	return out, nil
 }
 
-func buildTxSetSummary(lcm *xdr.LedgerCloseMeta) (adapter.TxSetSummaryProjection, error) {
-	var envelopes []xdr.TransactionEnvelope
+func countTxSetEnvelopesBounded(lcm *xdr.LedgerCloseMeta, maxTxs int) (int, error) {
 	switch lcm.V {
 	case 0:
-		envelopes = lcm.MustV0().TxSet.Txs
+		return len(lcm.MustV0().TxSet.Txs), nil
 	case 1:
-		envelopes = collectGeneralizedEnvelopes(lcm.MustV1().TxSet)
+		return countGeneralizedEnvelopesBounded(lcm.MustV1().TxSet, maxTxs), nil
 	case 2:
-		envelopes = collectGeneralizedEnvelopes(lcm.MustV2().TxSet)
+		return countGeneralizedEnvelopesBounded(lcm.MustV2().TxSet, maxTxs), nil
 	default:
-		return adapter.TxSetSummaryProjection{}, newError(ErrUnsupportedXDRVariant, "decode", "unsupported_lcm_variant",
+		return 0, newError(ErrUnsupportedXDRVariant, "decode", "unsupported_lcm_variant",
 			fmt.Sprintf("unsupported LedgerCloseMeta outer variant V=%d", lcm.V), nil)
+	}
+}
+
+func countGeneralizedEnvelopesBounded(ts xdr.GeneralizedTransactionSet, maxTxs int) int {
+	if ts.V != 1 || ts.V1TxSet == nil {
+		return 0
+	}
+	count := 0
+	for _, ph := range ts.V1TxSet.Phases {
+		switch ph.V {
+		case 0:
+			if ph.V0Components != nil {
+				for _, c := range *ph.V0Components {
+					if c.TxsMaybeDiscountedFee != nil {
+						count += len(c.TxsMaybeDiscountedFee.Txs)
+						if count > maxTxs {
+							return count
+						}
+					}
+				}
+			}
+		case 1:
+			if ph.ParallelTxsComponent != nil {
+				for _, stage := range ph.ParallelTxsComponent.ExecutionStages {
+					for _, cluster := range stage {
+						count += len(cluster)
+						if count > maxTxs {
+							return count
+						}
+					}
+				}
+			}
+		}
+	}
+	return count
+}
+
+func buildTxSetSummary(lcm *xdr.LedgerCloseMeta, envelopeCount int) (adapter.TxSetSummaryProjection, error) {
+	if onOperationSummaryTraversal != nil {
+		onOperationSummaryTraversal()
 	}
 
 	summary := adapter.TxSetSummaryProjection{
-		EnvelopeCount: uint32(len(envelopes)),
+		EnvelopeCount: uint32(envelopeCount),
 		OpTypeCounts:  map[string]uint32{},
 	}
 
-	for _, env := range envelopes {
+	err := forEachTxSetEnvelope(lcm, func(env *xdr.TransactionEnvelope) error {
 		switch env.Type {
 		case xdr.EnvelopeTypeEnvelopeTypeTxV0:
 			if env.V0 == nil {
-				return adapter.TxSetSummaryProjection{}, newError(ErrXDRDecodeFailed, "decode", "nil_tx_v0_envelope",
+				return newError(ErrXDRDecodeFailed, "decode", "nil_tx_v0_envelope",
 					"EnvelopeTypeTxV0 has nil V0 payload", nil)
 			}
 			summary.EnvelopeTypeCounts.TxV0++
-			if err := accumulateOps(&summary, env.V0.Tx.Operations); err != nil {
-				return adapter.TxSetSummaryProjection{}, err
-			}
+			return accumulateOps(&summary, env.V0.Tx.Operations)
 		case xdr.EnvelopeTypeEnvelopeTypeTx:
 			if env.V1 == nil {
-				return adapter.TxSetSummaryProjection{}, newError(ErrXDRDecodeFailed, "decode", "nil_tx_v1_envelope",
+				return newError(ErrXDRDecodeFailed, "decode", "nil_tx_v1_envelope",
 					"EnvelopeTypeTx has nil V1 payload", nil)
 			}
 			summary.EnvelopeTypeCounts.Tx++
 			if env.V1.Tx.SourceAccount.Type == xdr.CryptoKeyTypeKeyTypeMuxedEd25519 {
 				summary.MuxedSourceCount++
 			}
-			if err := accumulateOps(&summary, env.V1.Tx.Operations); err != nil {
-				return adapter.TxSetSummaryProjection{}, err
-			}
+			return accumulateOps(&summary, env.V1.Tx.Operations)
 		case xdr.EnvelopeTypeEnvelopeTypeTxFeeBump:
 			if env.FeeBump == nil {
-				return adapter.TxSetSummaryProjection{}, newError(ErrXDRDecodeFailed, "decode", "nil_fee_bump_envelope",
+				return newError(ErrXDRDecodeFailed, "decode", "nil_fee_bump_envelope",
 					"EnvelopeTypeTxFeeBump has nil FeeBump payload", nil)
 			}
 			summary.EnvelopeTypeCounts.FeeBump++
@@ -113,50 +164,82 @@ func buildTxSetSummary(lcm *xdr.LedgerCloseMeta) (adapter.TxSetSummaryProjection
 			}
 			inner := env.FeeBump.Tx.InnerTx
 			if inner.Type != xdr.EnvelopeTypeEnvelopeTypeTx || inner.V1 == nil {
-				return adapter.TxSetSummaryProjection{}, newError(ErrXDRDecodeFailed, "decode", "invalid_fee_bump_inner_tx",
+				return newError(ErrXDRDecodeFailed, "decode", "invalid_fee_bump_inner_tx",
 					fmt.Sprintf("fee-bump inner tx has invalid type %d or nil V1 payload", inner.Type), nil)
 			}
 			if inner.V1.Tx.SourceAccount.Type == xdr.CryptoKeyTypeKeyTypeMuxedEd25519 {
 				summary.MuxedSourceCount++
 			}
-			if err := accumulateOps(&summary, inner.V1.Tx.Operations); err != nil {
-				return adapter.TxSetSummaryProjection{}, err
-			}
+			return accumulateOps(&summary, inner.V1.Tx.Operations)
 		default:
-			return adapter.TxSetSummaryProjection{}, newError(ErrXDRDecodeFailed, "decode", "unknown_envelope_type",
+			return newError(ErrXDRDecodeFailed, "decode", "unknown_envelope_type",
 				fmt.Sprintf("unknown TransactionEnvelope type %d", env.Type), nil)
 		}
+	})
+	if err != nil {
+		return adapter.TxSetSummaryProjection{}, err
 	}
 
 	return summary, nil
 }
 
-func collectGeneralizedEnvelopes(ts xdr.GeneralizedTransactionSet) []xdr.TransactionEnvelope {
+func forEachTxSetEnvelope(lcm *xdr.LedgerCloseMeta, fn func(*xdr.TransactionEnvelope) error) error {
+	switch lcm.V {
+	case 0:
+		txs := lcm.MustV0().TxSet.Txs
+		for i := range txs {
+			if err := fn(&txs[i]); err != nil {
+				return err
+			}
+		}
+		return nil
+	case 1:
+		return forEachGeneralizedEnvelope(lcm.MustV1().TxSet, fn)
+	case 2:
+		return forEachGeneralizedEnvelope(lcm.MustV2().TxSet, fn)
+	default:
+		return newError(ErrUnsupportedXDRVariant, "decode", "unsupported_lcm_variant",
+			fmt.Sprintf("unsupported LedgerCloseMeta outer variant V=%d", lcm.V), nil)
+	}
+}
+
+func forEachGeneralizedEnvelope(ts xdr.GeneralizedTransactionSet, fn func(*xdr.TransactionEnvelope) error) error {
 	if ts.V != 1 || ts.V1TxSet == nil {
 		return nil
 	}
-	var out []xdr.TransactionEnvelope
 	for _, ph := range ts.V1TxSet.Phases {
 		switch ph.V {
 		case 0:
 			if ph.V0Components != nil {
-				for _, c := range *ph.V0Components {
-					if c.TxsMaybeDiscountedFee != nil {
-						out = append(out, c.TxsMaybeDiscountedFee.Txs...)
+				components := *ph.V0Components
+				for i := range components {
+					if components[i].TxsMaybeDiscountedFee != nil {
+						txs := components[i].TxsMaybeDiscountedFee.Txs
+						for j := range txs {
+							if err := fn(&txs[j]); err != nil {
+								return err
+							}
+						}
 					}
 				}
 			}
 		case 1:
 			if ph.ParallelTxsComponent != nil {
-				for _, stage := range ph.ParallelTxsComponent.ExecutionStages {
-					for _, cluster := range stage {
-						out = append(out, cluster...)
+				stages := ph.ParallelTxsComponent.ExecutionStages
+				for i := range stages {
+					for j := range stages[i] {
+						cluster := stages[i][j]
+						for k := range cluster {
+							if err := fn(&cluster[k]); err != nil {
+								return err
+							}
+						}
 					}
 				}
 			}
 		}
 	}
-	return out
+	return nil
 }
 
 func accumulateOps(summary *adapter.TxSetSummaryProjection, ops []xdr.Operation) error {
