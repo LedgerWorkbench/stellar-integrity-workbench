@@ -211,3 +211,52 @@ A prior environment check on 2026-12-03 found no Core binary; the later operator
 **Unit 7 remains OPEN.** The authentic `TransactionMetaV0`, `V1`, and `V3` full-ledger capture gaps remain unresolved. Option A has not been approved, and Unit 8 must not start.
 
 **Exact next task:** Obtain qualifying un-normalized complete `LedgerCloseMeta` captures through a suitable archival source or bounded Captive Core replay with the explicit safe TOML settings, inspect actual nested `TransactionMeta` variants, enforce `ops-1` limits, and run three-adapter historical parity. Otherwise, request explicit owner decision on Option A. 
+
+
+---
+
+## 8. Captive Core Retrieval Attempt and Core 30 Variant Limitation (2026-12-08)
+
+This section records the operator-reported Captive Core attempt against the SDF Pubnet history archive. It distinguishes the successful V2 parity result from the still-missing authentic V0/V1/V3 fixtures.
+
+### 8.1 Safe configuration and retrieval identity
+
+- Stellar Core: `30.0.0`, source commit `0e49751aa9ddf892302cca02cea7f3f5d97df9f1`.
+- Pinned SDK: `github.com/stellar/go-stellar-sdk v0.9.0`.
+- Pubnet history archive: `https://history.stellar.org/prd/core-live/core_live_001`.
+- Generated TOML explicitly set `EMIT_CLASSIC_EVENTS=false`, `BACKFILL_STELLAR_ASSET_EVENTS=false`, and `BACKFILL_RESTORE_META=false`; SDK parameters also disabled verbose metadata and unified events and used strict TOML generation.
+- Replay used an isolated storage directory under `/tmp/unit7_captive_core/`. No repository files or persistent Core configuration were changed.
+
+### 8.2 Ledger 19000063: authentic LCM retrieved, but V0 requirement not met
+
+- Retrieval: `BoundedRange(19000063, 19000063)`; reported duration `8m11.195s`.
+- Network / protocol: Pubnet / Protocol `9`.
+- Outer XDR: `LedgerCloseMetaV0` containing `TransactionSetV0`.
+- Raw XDR: `13,468` bytes; SHA-256 `99b07b06b71a4bbc398d21c1930551ce64674f3f044d0187f67a84390876975f`.
+- Direct inspector: `9` transactions, `9` `tx_processing` entries, `18` operations, and nested `TransactionMetaV2: 9`. The fixture meets the existing transaction/operation-count limits, but it is **not** a TransactionMetaV0 fixture.
+- Three-adapter historical `ops-1` worker test reportedly exited `0`: `runs=3`, `field_comparisons=88`, `discrepancies=0`, projection SHA-256 `096dec4f3d81e557baa984548b096cf54388827d92abdf669624aea7da26c0c3`. This proves parity for this V2 capture only.
+- The operator reports that the LCM header hash `bfe10a1f1ae6c8a6b59df3f8e68111766380ded482d574d6f4adfa00d197cad0` matched the corresponding `ledger-0121eaff.xdr.gz` history-archive header. However, the SDK Captive Core `BoundedRange` path did not invoke catchup with `--trusted-checkpoint-hashes`. The header match is useful corroboration, but this attempt should not be represented as a complete independent trusted-checkpoint verification of the LCM payload.
+
+### 8.3 Why Core 30 cannot supply V0/V1
+
+The operator inspected Stellar Core source at commit `0e49751aa9ddf892302cca02cea7f3f5d97df9f1`, including `src/transactions/TransactionMeta.cpp` and `TransactionMetaBuilder::TransactionMetaWrapper`. The source explicitly states that Core no longer supports TransactionMeta variants `0` and `1`; the builder switches only among variants `2`, `3`, and `4`.
+
+Consequences:
+1. Replaying Protocol 9 with Core 30 and the tested backfill-disabled configuration produced V2, not V0.
+2. Repeating the same Core 30 replay for the previously sampled Protocol 10/11 candidates is not a useful next step. Under this Core build, those replays would not establish V0 or V1 coverage.
+3. Authentic V0/V1 full-ledger fixtures now require an archive that retained raw complete LCM XDR before normalization, or an appropriate historical Core release capable of emitting those variants. No such source or compatible historical replay environment has yet been demonstrated.
+
+### 8.4 Remaining V3 candidate search
+
+Core 30 can emit TransactionMetaV3 for Protocols 20–22 with backfill disabled. The operator sampled Pubnet checkpoint windows `50310015..50312063` (reported minimum transaction count: 56) and ledger `56200063` (119 transactions); none met the `<=32` transaction ceiling. This is only a limited sample and does not prove that no qualifying Protocol 20–22 ledger exists.
+
+### 8.5 Execution limits and current decision
+
+- A separate Gemini API request returned HTTP 503 due to unavailable model capacity. This did not invalidate the local Stellar Core or Go test results.
+- No qualifying V0, V1, or V3 capture was retrieved in this attempt.
+- No repository files, branches, commits, PRs, issues, or persistent Core configuration were modified by the operator's local investigation.
+- The results above are operator-reported; the raw XDR and logs remain in the operator's local temporary directory and have not been independently re-downloaded or inspected in this repository session.
+
+**Unit 7 remains OPEN.** Option A remains unapproved. Unit 8 must not start.
+
+**Next retrieval decision:** Do not use Core 30 again for V0/V1. Investigate a verifiable archive of raw pre-normalized complete LCM XDR or a historically appropriate Core release for those variants. Continue V3 discovery with a wider bounded candidate strategy that does not incur unapproved BigQuery costs. If no credible retrieval route can be established, present Option A to the project owner for an explicit decision.

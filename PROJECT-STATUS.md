@@ -305,3 +305,39 @@ Segment 1 output's lowest checkpoint entry was ledger `65824767` with hash `0fc0
 **Unit status:** Unit 7 remains **OPEN**. Option A has not been approved. Unit 8 has not started.
 
 **Exact next task:** Continue retrieval work for provenance-backed complete historical `LedgerCloseMeta` captures containing authentic `TransactionMetaV0`, `V1`, and `V3`, using a suitable archival Core/Galexie source and trusted full-trust history archive. Confirm the Captive Core TOML flags and actual nested XDR discriminants, filter captures to the existing `ops-1` limits, and run the existing three-adapter historical parity test. If suitable authentic captures cannot be obtained, present the documented Option A scope waiver for an explicit owner decision. Do not proceed to Unit 8 without that retrieval evidence or explicit scope sign-off.
+
+
+### Phase 9 Unit 7 Captive Core Variant-Selection Finding (2026-12-08)
+
+**Purpose:** Record the operator-reported bounded Captive Core retrieval attempt and the resulting Stellar Core source-level limitation. This update does not close Unit 7 or approve Option A.
+
+**Execution identity and repository state (operator-reported):**
+- Stellar Core: `30.0.0`, source commit `0e49751aa9ddf892302cca02cea7f3f5d97df9f1`.
+- Go: `go1.25.1 linux/amd64`; repository SDK: `github.com/stellar/go-stellar-sdk v0.9.0`.
+- Local repository HEAD before/after: `04ea08fb5611e0abb83f2bdb2aad1ccd0a6459d1`; remote feature branch HEAD: `906607897ef5c1d91447c6c3d609ec02aec4cb4d`.
+- Working tree reported clean. No repository files, commits, branches, PRs, issues, or persistent Core configuration were changed. Captures/logs remain under `/tmp/unit7_captive_core/`.
+
+**Safe Captive Core configuration:** The operator generated TOML through the pinned SDK with `EmitVerboseMeta=false`, `EmitUnifiedEvents=false`, `EmitUnifiedEventsBeforeProtocol22=false`, `BackfillRestoreMeta=false`, `EnableEmitClassicEvents=false`, `EnableBackfillStellarAssetEvents=false`, and `Strict=true`. The inspected TOML explicitly contained `EMIT_CLASSIC_EVENTS=false`, `BACKFILL_STELLAR_ASSET_EVENTS=false`, and `BACKFILL_RESTORE_META=false`, using an isolated storage path and the SDF Pubnet history archive.
+
+**Attempted complete LCM capture — ledger `19000063`:**
+- Network: Pubnet; protocol: `9`; outer `LedgerCloseMetaV0` / `TransactionSetV0`.
+- Retrieval: `BoundedRange(19000063, 19000063)`; reported duration `8m11.195s`.
+- Raw XDR: `13,468` bytes; SHA-256 `99b07b06b71a4bbc398d21c1930551ce64674f3f044d0187f67a84390876975f`.
+- Inspector result: `9` transactions, `9` `tx_processing` entries, `18` operations, all within Unit 7 limits; nested metadata was `TransactionMetaV2: 9`, **not V0**.
+- The existing `TestWorker_CompareOps1_HistoricalFixtureFromEnv` reportedly passed across all three adapters: `runs=3`, `field_comparisons=88`, `discrepancies=0`, projection SHA-256 `096dec4f3d81e557baa984548b096cf54388827d92abdf669624aea7da26c0c3`. This is V2 parity evidence only and does not satisfy the V0 requirement.
+- The operator reports that the LCM header hash `bfe10a1f1ae6c8a6b59df3f8e68111766380ded482d574d6f4adfa00d197cad0` was corroborated against the corresponding history-archive ledger header. The Captive Core SDK path used for this attempt did not pass `--trusted-checkpoint-hashes`; record this as a provenance/trust limitation rather than treating the header cross-check as a complete independent trust-chain verification.
+
+**Core 30 source-level finding (operator-reported direct source inspection):**
+- In Stellar Core `TransactionMeta.cpp`, `TransactionMetaBuilder::TransactionMetaWrapper` states that Core no longer supports producing/consuming TransactionMeta variants `0` and `1`, and its version switch handles only `2`, `3`, and `4`.
+- Therefore, this Core 30 build cannot be used to retrieve authentic TransactionMetaV0 or V1 through Captive Core, regardless of the tested TOML configuration. The V0 attempt returning V2 is consistent with that source.
+- A qualifying V0/V1 capture now requires either an existing provenance-backed archive retaining complete pre-normalized LCM XDR, or an appropriate historical Stellar Core release capable of emitting the relevant variant. Compatibility of older Core releases with the current history archive has not been established.
+- Core 30 can emit TransactionMetaV3 for Protocol 20–22 when backfill is disabled. The sampled Pubnet checkpoint windows (`50310015..50312063`, reported minimum transaction count 56, and ledger `56200063`, 119 transactions) did not yield a qualifying ledger with `<=32` transactions. This is a limited sample, not proof that no qualifying ledger exists.
+
+**Execution and test notes:**
+- The Gemini model/API request returned HTTP 503 for lack of capacity. This was an external analysis-service failure, not a Stellar Core or parity-test failure.
+- Stage 2 replay for ledgers `20000000` / `25000000` was correctly not repeated after the Core source inspection established that Core 30 emits V2 for pre-Protocol-20 history with the selected backfill settings.
+- No V0/V1/V3 qualifying capture was obtained by this attempt.
+
+**Unit status:** Unit 7 remains **OPEN**. Option A has not been approved. Unit 8 has not started.
+
+**Exact next task:** Stop using Core 30 for V0/V1 retrieval. Investigate whether an identifiable, maintained archival source retains raw complete pre-normalized LCM XDR for V0/V1, or whether a historically appropriate Core release can safely replay bounded ranges against the SDF archive. Separately, broaden the V3 candidate discovery using a non-billing method if available; do not run Hubble BigQuery without a dry-run and explicit cost approval. If no credible source or bounded retrieval route remains, present Option A for explicit owner decision. Do not start Unit 8 without qualifying evidence or owner sign-off.
