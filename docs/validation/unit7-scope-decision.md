@@ -260,3 +260,61 @@ Core 30 can emit TransactionMetaV3 for Protocols 20–22 with backfill disabled.
 **Unit 7 remains OPEN.** Option A remains unapproved. Unit 8 must not start.
 
 **Next retrieval decision:** Do not use Core 30 again for V0/V1. Investigate a verifiable archive of raw pre-normalized complete LCM XDR or a historically appropriate Core release for those variants. Continue V3 discovery with a wider bounded candidate strategy that does not incur unapproved BigQuery costs. If no credible retrieval route can be established, present Option A to the project owner for an explicit decision.
+
+
+---
+
+## 9. Historical Core Release Feasibility Finding (2026-12-08)
+
+### 9.1 Structural V0/V1 boundary
+
+The operator's read-only survey of Stellar Core release tags and source reports this sequence:
+
+- Core v9.x through v9.2.x: constructs TransactionMeta V0, but has no METADATA_OUTPUT_STREAM or complete LedgerCloseMeta output.
+- Core v10.x through v12.1.x: constructs TransactionMeta V1, but has no METADATA_OUTPUT_STREAM or complete LedgerCloseMeta output.
+- Core v12.2.0: switches to constructing TransactionMeta V2; complete LCM output is still absent.
+- Core v12.3.0: introduces METADATA_OUTPUT_STREAM and the LedgerCloseMeta XDR union, after the switch to V2.
+- Core v20.x through v22.x: emits V3 for Protocols 20–22 and supports complete LCM output.
+- Core v30.0.0: supports V2/V3/V4 output according to protocol and backfill configuration, but not V0/V1.
+
+**Finding:** On the reported release/source evidence, no released Stellar Core version emitted a complete network-derived LedgerCloseMeta containing nested TransactionMetaV0 or TransactionMetaV1. The V0/V1 requirement as currently written (complete historical LCM input) is therefore structurally impossible through released Core history replay. Building older Core versions will not solve it: those versions can produce per-transaction V0/V1 metadata, but predate complete LCM output.
+
+The tag-by-tag source findings and line references are from the operator's report. They have not been independently rebuilt or re-executed in this repository session; retain that provenance distinction until the relevant tagged source excerpts are attached or independently reviewed.
+
+### 9.2 Per-transaction metadata is a different possible scope
+
+Hubble's per-transaction tx_meta (or another authentic transaction-level metadata archive) may permit testing historical V0/V1 decoding and projection at the transaction level. It is **not** a complete LedgerCloseMeta, does not exercise the full-ledger decode_ledger_operations path, and cannot be counted as satisfying the existing full-LCM requirement without an explicit scope change.
+
+The owner must choose whether to:
+1. Waive authentic complete-LCM V0/V1 coverage as impossible because those LCM records were never emitted; or
+2. Redefine V0/V1 historical coverage as authentic per-transaction metadata tests, documenting the reduced coverage and keeping complete-LCM parity as a separate requirement.
+
+No owner choice is recorded or implied here.
+
+### 9.3 TransactionMetaV3 remains retrievable in principle
+
+The operator's investigation identifies Protocols 20–22 as the complete-LCM V3 era and Core 30.0.0 with backfill disabled as a viable replay implementation. Earlier sampled candidate windows did not meet the <=32 transaction bound, but that sample is not exhaustive.
+
+A proposed zero-cost discovery route is to inspect SDF history archive transactions-*.xdr.gz checkpoint files using bounded HTTP HEAD requests, then selectively download and parse the smallest files to locate ledgers satisfying all existing limits:
+- tx_processing <= 32
+- total operations <= 200
+- canonical projection <= 24 KiB
+
+This route is a **proposal, not yet verified**. Before scaling it, establish the exact checkpoint-file naming/indexing scheme, map entries to ledger sequences, and prove that transaction and operation counts can be derived without fetching unrelated history. Do not infer individual ledger counts from compressed file size alone.
+
+### 9.4 Trust and reproducibility
+
+A matching ledger-header hash is not sufficient to authenticate the complete LCM's tx_processing metadata. For a final V3 fixture, the Core replay must derive the LCM from a trusted checkpoint and authenticated ledger contents. Retain:
+- The trusted checkpoint and the chain-verification evidence leading to it.
+- The exact Core binary version and source commit.
+- The exact replay arguments and inspected TOML.
+- Raw LCM XDR, byte length, SHA-256, and inspector output.
+- Core logs and the three-adapter parity report.
+
+The reported estimate of approximately 2.1–2.2 hours to verify the chain from the recent calibrated range to the Protocol 22 era is an extrapolation, not an executed verification. It must be recalculated against actual range boundaries and measured throughput before execution.
+
+### 9.5 Current decision and next task
+
+Unit 7 remains **OPEN**. The owner has not approved a waiver or scope redefinition. Unit 8 has not started.
+
+**Exact next task:** Validate and execute the bounded, zero-cost SDF archive candidate-discovery method for Pubnet Protocols 20–22. Determine whether any qualifying ledger meets all ops-1 limits. Separately, obtain explicit owner direction on whether V0/V1 full-LCM coverage is waived or redefined as per-transaction metadata coverage. No BigQuery query, broad replay, or Unit 8 work is authorized by this finding.
