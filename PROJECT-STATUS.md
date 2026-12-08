@@ -249,3 +249,59 @@ Phase 8 implementation and current-head CI verification are complete. The remain
 - Research documented in `docs/validation/unit7-scope-decision.md`. This was source inspection only: no Core binary was available, no replay was run, no fixture or parity result is claimed.
 - **Captive Core Execution Blocker Check (2026-12-03, post-`f133785`):** Confirmed Captive Core replay cannot execute in this environment: `which stellar-core` returned not found, `find /usr /opt /home -maxdepth 3 -name "*stellar-core*"` found no binary, `apt-cache policy stellar-core` returned `Unable to locate package stellar-core`, and `docker images` contains no `stellar-core` image. Direct inspection of `go-stellar-sdk@v0.9.0/ingest/ledgerbackend/toml.go` (lines 540–645) also confirms that when `EmitVerboseMeta=false`, `EmitUnifiedEvents=false`, and `EmitUnifiedEventsBeforeProtocol22=false`, `EMIT_CLASSIC_EVENTS` and `BACKFILL_STELLAR_ASSET_EVENTS` are omitted unless explicitly set on `CaptiveCoreToml` (`EnableEmitClassicEvents`, `EnableBackfillStellarAssetEvents`) or in a base TOML. No replay was executed and no V0/V1/V3 fixtures were retrieved.
 - **Exact next task:** Execute bounded-range Captive Core retrieval in an environment with a `stellar-core` binary (and trusted full-trust history archive) using the explicit TOML settings above across three eras (pre-CAP-0001 for `V0`, post-CAP-0001/pre-Protocol-20 for `V1`, Protocol 20–22 for `V3`), inspect nested `TransactionMeta` discriminants, filter to `ops-1` bounds, and run `TestWorker_CompareOps1_HistoricalFixtureFromEnv` — OR obtain explicit project-owner scope sign-off on Option A in [`docs/validation/unit7-scope-decision.md`](docs/validation/unit7-scope-decision.md).
+
+
+### Phase 9 Unit 7 Historical Ledger-Header Chain Calibration (2026-12-08)
+
+**Purpose and scope:** Two adjacent bounded Stellar Core `verify-checkpoints` runs were completed to measure historical ledger-header chain verification. This is separate from authentic historical `LedgerCloseMeta` retrieval and does not close Unit 7.
+
+**Execution environment (operator-reported):**
+- Binary: `/usr/bin/stellar-core`, version `30.0.0`.
+- Stellar Core source commit: `0e49751aa9ddf892302cca02cea7f3f5d97df9f1`.
+- Repository branch: `feat/phase9-operation-conformance`.
+- Repository HEAD before and after both runs: `04ea08fb5611e0abb83f2bdb2aad1ccd0a6459d1`.
+- Working tree reported clean before and after.
+- Both runs used isolated temporary databases/configurations and output directories. No repository, persistent Core configuration, commits, pushes, or issues were changed during the benchmark.
+
+**Segment results:**
+
+| Measure | Segment 1 | Segment 2 |
+|---|---:|---:|
+| Isolated directory | `/tmp/unit7_bench_65536` | `/tmp/unit7_bench_65536_second` |
+| Trust anchor | Ledger `65890239`, hash `16272b859f204e84de7df493caa6eab354fbf86a23af5ac37c18e2104e459f91` (live SCP anchor) | Ledger `65824767`, hash `0fc06df7e4cda14b8d72691086016335533afbd5d323e60285b66ccbc542a692` (Segment 1 verified output) |
+| Verified header range | `65824704..65890239` | `65759232..65824767` |
+| Header verifications | `65,536` | `65,536` |
+| Checkpoint files | `1,024` | `1,024` |
+| Verification batches | `16` | `16` |
+| Wall time | `69.98s` | `65.51s` |
+| CPU user / system | `134.65s / 34.07s` | `125.76s / 31.17s` |
+| Peak RSS | `37,436 KB` (`~36.56 MiB`) | `36,520 KB` (`~35.66 MiB`) |
+| Swap | `0` | `0` |
+| Disk used | `8.6 MB` | `9.2 MB` |
+| Core warnings / errors | `0 / 0` | `0 / 0` |
+| Exit code | `0` | `0` |
+| Output JSON checkpoint entries | `1,024` | `1,024` |
+| Output JSON SHA-256 | `984c1ed15b35ee50c3f39425140e705098a9e7856af0265652ae33cdf30a11c0` | `1ba4860bbf0e5fd44e699f61bd15c80981e45cff5efdfd858fc5e0c95a6bc9bc` |
+
+Segment 1 output's lowest checkpoint entry was ledger `65824767` with hash `0fc06df7e4cda14b8d72691086016335533afbd5d323e60285b66ccbc542a692`. Segment 2 used that exact ledger/hash as its incoming trust anchor and produced a lowest checkpoint entry at ledger `65759295` with hash `673a523cdf19fb505eb50a227d3c4a4dfc65de5a489b7fdd1b8122ce75c7758f`.
+
+**Combined coverage accounting:** The two inclusive ranges overlap on the 64-header checkpoint `65824704..65824767`. Therefore, the runs performed `131,072` header verifications in total, covering `131,008` unique consecutive ledger headers across the union `65759232..65890239`. Do not describe this as 131,072 unique headers.
+
+**Verification basis reported by the operator:** Stellar Core logs recorded 1,024 checkpoint downloads and 1,024 per-ledger trusted-hash checks per segment, with 16 completed verification batches. Source inspection of `VerifyLedgerChainWork::verifyHistoryOfSingleCheckpoint` in the reported Core source commit identified per-entry header SHA-256 validation, previous-hash linkage, contiguous ledger sequence checks, and trusted checkpoint endpoint validation. These are ledger-header chain checks, not `LedgerCloseMeta` authenticity checks.
+
+**Output integrity references:**
+- Segment 1: `/tmp/unit7_bench_65536/verified.json`, SHA-256 `984c1ed15b35ee50c3f39425140e705098a9e7856af0265652ae33cdf30a11c0`.
+- Segment 2: `/tmp/unit7_bench_65536_second/verified.json`, SHA-256 `1ba4860bbf0e5fd44e699f61bd15c80981e45cff5efdfd858fc5e0c95a6bc9bc`.
+- Earlier single-checkpoint output retained at `/tmp/unit7_bench_vcheckpoints/verified.json` and `/tmp/unit7_bench_64hdrs/verified.json`, each SHA-256 `d091e5597cfe0f9e660e1593ec9ab5e069a289fd7124d37cfa889bc17de6070e`.
+
+**Operational note:** A separate agent/API request returned HTTP 503 due to unavailable Gemini capacity. This was not a Stellar Core verification error; both local Core commands are reported to have exited successfully. The command outputs remain on the operator's machine and were not uploaded to the repository.
+
+**Interpretation and limitations:**
+- The two runs demonstrate repeatable bounded verification of adjacent ledger-header ranges on the reported Core build, with approximately 65–70 seconds wall time and under 37 MiB peak RSS per 65,536-header run.
+- This does not establish authenticity or availability of complete historical `LedgerCloseMeta` captures.
+- It does not demonstrate authentic nested `TransactionMetaV0`, `V1`, or `V3` coverage, nor three-adapter `ops-1` parity for those variants.
+- It does not replace the outstanding historical fixture and provenance requirements in this Unit 7 decision package.
+
+**Unit status:** Unit 7 remains **OPEN**. Option A has not been approved. Unit 8 has not started.
+
+**Exact next task:** Continue retrieval work for provenance-backed complete historical `LedgerCloseMeta` captures containing authentic `TransactionMetaV0`, `V1`, and `V3`, using a suitable archival Core/Galexie source and trusted full-trust history archive. Confirm the Captive Core TOML flags and actual nested XDR discriminants, filter captures to the existing `ops-1` limits, and run the existing three-adapter historical parity test. If suitable authentic captures cannot be obtained, present the documented Option A scope waiver for an explicit owner decision. Do not proceed to Unit 8 without that retrieval evidence or explicit scope sign-off.

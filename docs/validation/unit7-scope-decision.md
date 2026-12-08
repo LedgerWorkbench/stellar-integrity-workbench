@@ -147,3 +147,67 @@ If the project owner declines Option A, Unit 7 remains open and requires the fol
 **Execution status:** No Captive Core binary was available in this review environment and no historical range was replayed. No new fixture, hash, or parity result is claimed. Unit 7 remains **OPEN** pending actual V0, V1, and V3 captures and three-adapter parity.
 
 **Exact next execution task:** Run a bounded-range Captive Core retrieval using the explicit configuration above. Start with a narrow pre-CAP-0001 range for V0, a post-CAP-0001/pre-Protocol-20 range for V1, and a Protocol 20–22 range for V3. Inspect the actual nested discriminants, filter to the existing ops-1 bounds, persist authentic LCM XDR and provenance, then run `TestWorker_CompareOps1_HistoricalFixtureFromEnv` on each qualifying capture.
+
+
+---
+
+## 7. Additional Historical Ledger-Header Chain Calibration (2026-12-08)
+
+This section records a bounded Stellar Core header-chain verification experiment. It is supporting operational evidence only and is **not** evidence of authentic historical `LedgerCloseMeta` or nested `TransactionMeta` fixture coverage.
+
+### 7.1 Execution identity and trust chain
+
+- Stellar Core binary: `/usr/bin/stellar-core`.
+- Version: `stellar-core 30.0.0`.
+- Source commit: `0e49751aa9ddf892302cca02cea7f3f5d97df9f1`.
+- Repository branch / HEAD during the operator-reported runs: `feat/phase9-operation-conformance` / `04ea08fb5611e0abb83f2bdb2aad1ccd0a6459d1`.
+- Segment 1 was anchored to the live-SCP-authenticated checkpoint at ledger `65890239`, hash `16272b859f204e84de7df493caa6eab354fbf86a23af5ac37c18e2104e459f91`.
+- Segment 1 produced the next lower verified checkpoint at ledger `65824767`, hash `0fc06df7e4cda14b8d72691086016335533afbd5d323e60285b66ccbc542a692`.
+- Segment 2 used ledger `65824767` and that exact hash as its incoming trust anchor.
+
+### 7.2 Bounded run results
+
+| Measure | Segment 1 | Segment 2 |
+|---|---:|---:|
+| Directory | `/tmp/unit7_bench_65536` | `/tmp/unit7_bench_65536_second` |
+| Inclusive header range | `65824704..65890239` | `65759232..65824767` |
+| Headers verified | `65,536` | `65,536` |
+| Checkpoint files | `1,024` | `1,024` |
+| Verification batches | `16` | `16` |
+| Wall time | `69.98s` | `65.51s` |
+| CPU user / system | `134.65s / 34.07s` | `125.76s / 31.17s` |
+| Peak RSS | `37,436 KB` | `36,520 KB` |
+| Swap | `0` | `0` |
+| Disk used | `8.6 MB` | `9.2 MB` |
+| Warnings / errors | `0 / 0` | `0 / 0` |
+| Exit code | `0` | `0` |
+| Output entry count | `1,024` | `1,024` |
+| Output SHA-256 | `984c1ed15b35ee50c3f39425140e705098a9e7856af0265652ae33cdf30a11c0` | `1ba4860bbf0e5fd44e699f61bd15c80981e45cff5efdfd858fc5e0c95a6bc9bc` |
+
+Segment 2's lowest output checkpoint was ledger `65759295`, hash `673a523cdf19fb505eb50a227d3c4a4dfc65de5a489b7fdd1b8122ce75c7758f`.
+
+### 7.3 Corrected aggregate coverage
+
+The inclusive ranges overlap on exactly 64 headers: `65824704..65824767`.
+
+- Total header verifications performed: `131,072`.
+- Unique consecutive headers covered: `131,008`.
+- Union range: `65759232..65890239`.
+
+The 64-header overlap is intentional and establishes the adjacent segment boundary. Do not report 131,072 unique headers.
+
+### 7.4 What the experiment verifies
+
+The operator's Core logs reportedly show 1,024 per-ledger trusted-hash checks and 16 completed batches for each run. Source inspection of `VerifyLedgerChainWork::verifyHistoryOfSingleCheckpoint` at Core commit `0e49751aa9ddf892302cca02cea7f3f5d97df9f1` identifies checks for each header's SHA-256, previous-header hash linkage, contiguous sequence numbers, and the trusted checkpoint endpoint.
+
+This is a historical **ledger-header chain** verification result. It does not validate complete historical `LedgerCloseMeta` payloads, nested `TransactionMeta` discriminants, or three-adapter `ops-1` parity. It therefore does not resolve requirements 4–6 in the evidence matrix above.
+
+### 7.5 Provenance and status
+
+The run metrics, log counts, and output hashes in this section were supplied in the operator's execution report. The JSON outputs and raw Core logs remain in the operator's local `/tmp` directories and were not committed. No code, fixtures, persistent Core configuration, or GitHub issues were changed by the benchmark.
+
+A prior environment check on 2026-12-03 found no Core binary; the later operator-reported environment used for this header-only benchmark has `stellar-core 30.0.0`. That later availability does not by itself establish a working Captive Core historical replay setup or a suitable full-trust archive.
+
+**Unit 7 remains OPEN.** The authentic `TransactionMetaV0`, `V1`, and `V3` full-ledger capture gaps remain unresolved. Option A has not been approved, and Unit 8 must not start.
+
+**Exact next task:** Obtain qualifying un-normalized complete `LedgerCloseMeta` captures through a suitable archival source or bounded Captive Core replay with the explicit safe TOML settings, inspect actual nested `TransactionMeta` variants, enforce `ops-1` limits, and run three-adapter historical parity. Otherwise, request explicit owner decision on Option A. 
