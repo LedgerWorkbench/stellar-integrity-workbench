@@ -358,3 +358,15 @@ Segment 1 output's lowest checkpoint entry was ledger `65824767` with hash `0fc0
 **Execution status:** The supplied investigation was read-only. It reports no legacy Core builds, no V3 candidate downloads/replay, no BigQuery query, and no repository edits by the local operator. The repository owner has not approved a scope change or waiver.
 
 **Exact next task:** Validate and execute the zero-cost SDF archive candidate-discovery method for Protocols 20–22, without downloading broad history ranges. Establish whether a qualifying <=32-transaction ledger exists. In parallel, obtain explicit owner direction on the V0/V1 scope treatment. Do not start Unit 8.
+
+---
+
+### Phase 9 Unit 7 Owner Decision & Authorized `TransactionMetaV3` Verification (2026-12-09)
+
+- **Owner Scope Decisions (Explicitly Approved):**
+  1. **Waive authentic complete-`LedgerCloseMeta` `TransactionMetaV0` and `TransactionMetaV1` coverage:** Based on the historical Stellar Core source investigation (`v9.x`–`v12.1.x` predated `METADATA_OUTPUT_STREAM` / `LedgerCloseMeta`; `v12.2.0` switched to `V2` before `v12.3.0` introduced `LedgerCloseMeta`), do not continue searching for complete-`LCM` `V0`/`V1` records via historical Core replay. Synthetic `V0`/`V1` coverage remains in place.
+  2. **Defer per-transaction metadata testing:** Do not redefine Unit 7 `V0`/`V1` coverage as per-transaction metadata testing; defer any per-transaction `tx_meta` track to a possible future phase.
+  3. **Proceed with authentic `TransactionMetaV3` complete-`LCM` verification:** Target candidate **Pubnet ledger `50496895`** (Protocol `20`, `26` transactions, `83` operations, checkpoint boundary `50496895 % 64 == 63`; `transactions-0302857f.xdr.gz` `1,602,201` B SHA-256 `d3e5f52713a4f8efc14264db74b8c804003da00d213c84b91bd3ca77ab57d99f`; `ledger-0302857f.xdr.gz` `15,020` B SHA-256 `18397ab48a05f95cbc942d2d8969a693dca4442c3188723f422824465bbb7ddf`).
+  4. **Authorize bounded trusted-checkpoint verification for `50496895`:** Authenticate the hash chain downward from verified checkpoint `65759295` to `50496895` (`15,262,400` ledgers / `238,475` checkpoints; estimated `4.2–4.5` hours) in resumable `~1–2M`-ledger segments, validating segment overlap and continuity, and **stop for review before Core replay**.
+  5. **Unit 7 Status:** Unit 7 remains **OPEN** until `50496895` checkpoint authentication, conditional Core `30.0.0` non-backfill replay, nested `TransactionMetaV3` + `ops-1` limit verification (`tx_processing <= 32`, `ops <= 200`, `<= 24,576` B), and three-adapter parity all pass. Unit 8 must not begin prematurely.
+- **Exact Next Task:** **Execute the authorized bounded trusted-checkpoint verification from verified checkpoint `65759295` down to `50496895` in resumable `~1–2M`-ledger segments, verify boundary overlap and continuity, preserve logs and verified outputs, and stop for review before single-ledger Core replay.**

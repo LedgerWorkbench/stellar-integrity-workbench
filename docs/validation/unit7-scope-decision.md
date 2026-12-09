@@ -318,3 +318,21 @@ The reported estimate of approximately 2.1–2.2 hours to verify the chain from 
 Unit 7 remains **OPEN**. The owner has not approved a waiver or scope redefinition. Unit 8 has not started.
 
 **Exact next task:** Validate and execute the bounded, zero-cost SDF archive candidate-discovery method for Pubnet Protocols 20–22. Determine whether any qualifying ledger meets all ops-1 limits. Separately, obtain explicit owner direction on whether V0/V1 full-LCM coverage is waived or redefined as per-transaction metadata coverage. No BigQuery query, broad replay, or Unit 8 work is authorized by this finding.
+
+---
+
+## 10. Project-Owner Scope Decision & Authorized `TransactionMetaV3` Plan (2026-12-09)
+
+The project owner has explicitly approved the following Unit 7 decisions:
+
+1. **Complete-`LCM` `TransactionMetaV0` & `TransactionMetaV1` Waived:** Authentic complete-`LedgerCloseMeta` `V0` and `V1` coverage is waived because no released Stellar Core version emitted complete `LCM` containing `V0` or `V1` (`LedgerCloseMeta` was introduced in `v12.3.0` after `v12.2.0` moved to `V2`). Synthetic `V0`/`V1` coverage remains in place.
+2. **Per-Transaction `V0`/`V1` Alternative Deferred:** Unit 7 `V0`/`V1` coverage is **not** redefined as per-transaction `tx_meta` testing; any per-transaction metadata testing is deferred to a possible future phase.
+3. **Authorized `TransactionMetaV3` Complete-`LCM` Target:** Proceed with authentic `TransactionMetaV3` complete-`LCM` verification on **Pubnet ledger `50496895`** (Protocol `20`, `26` transactions, `83` operations, checkpoint boundary `50496895 % 64 == 63`; `transactions-0302857f.xdr.gz` `1,602,201` B SHA-256 `d3e5f52713a4f8efc14264db74b8c804003da00d213c84b91bd3ca77ab57d99f`; `ledger-0302857f.xdr.gz` `15,020` B SHA-256 `18397ab48a05f95cbc942d2d8969a693dca4442c3188723f422824465bbb7ddf`).
+4. **Authorized Bounded Trusted-Checkpoint Verification:** Verify the SCP-anchored checkpoint chain downward from `65759295` to `50496895` (`15,262,400` ledgers / `238,475` checkpoints; estimated `4.2–4.5` hours) in resumable `~1–2M`-ledger segments, preserving each segment's logs and verified JSON, validating overlap/continuity, and **stopping for review before single-ledger Core replay**.
+5. **Unit 7 Closure Requirements:** Unit 7 remains **OPEN** (Unit 8 must not begin) until:
+   - Checkpoint `50496895` is cryptographically authenticated via the SCP-chained `verify-checkpoints` segments and reviewed.
+   - Conditional Core `30.0.0` non-backfill single-ledger replay (`EMIT_CLASSIC_EVENTS=false`, `BACKFILL_STELLAR_ASSET_EVENTS=false`, `BACKFILL_RESTORE_META=false`) produces complete `LedgerCloseMeta` XDR for `50496895`.
+   - Direct XDR inspection confirms Protocol `20`, nested `TransactionMetaV3`, `tx_processing <= 32`, total operations `<= 200`, and canonical `ops-1` projection `<= 24,576` bytes.
+   - Three-adapter parity (`TestWorker_CompareOps1_HistoricalFixtureFromEnv` across `go-ingest`, `js-xdr`, `rust-xdr`) passes with `0` discrepancies and all evidence is recorded in the repository.
+
+**Exact next task:** Execute the authorized bounded trusted-checkpoint verification from `65759295` down to `50496895` in resumable `~1–2M`-ledger segments, verify boundary continuity, and stop for review before single-ledger Core replay.
