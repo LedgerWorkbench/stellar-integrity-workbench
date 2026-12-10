@@ -25,23 +25,23 @@ import (
 const maxInspectInputBytes = 64 * 1024 * 1024 // 64 MiB safety bound
 
 type FeatureReport struct {
-	InputBytes         int            `json:"input_bytes"`
-	InputSHA256        string         `json:"input_sha256"`
-	LedgerSequence     uint32         `json:"ledger_sequence"`
-	ProtocolVersion    uint32         `json:"protocol_version"`
-	LedgerCloseMetaV   int32          `json:"ledger_close_meta_v"`
-	TxSetType          string         `json:"tx_set_type"`
-	TransactionPhases  map[string]int `json:"transaction_phases"`
-	TxCount            int            `json:"tx_count"`
-	TxProcessingCount  int            `json:"tx_processing_count"`
-	EnvelopeTypes      map[string]int `json:"envelope_types"`
-	MuxedAccounts      map[string]int `json:"muxed_accounts"`
-	PreconditionTypes  map[string]int `json:"precondition_types"`
-	SignerKeyTypes     map[string]int `json:"signer_key_types"`
-	OperationTypes     map[string]int `json:"operation_types"`
-	TxResultCodes      map[string]int `json:"tx_result_codes"`
-	InnerResultCount   int            `json:"inner_result_count"`
-	TransactionMetaVs  map[string]int `json:"transaction_meta_vs"`
+	InputBytes        int            `json:"input_bytes"`
+	InputSHA256       string         `json:"input_sha256"`
+	LedgerSequence    uint32         `json:"ledger_sequence"`
+	ProtocolVersion   uint32         `json:"protocol_version"`
+	LedgerCloseMetaV  int32          `json:"ledger_close_meta_v"`
+	TxSetType         string         `json:"tx_set_type"`
+	TransactionPhases map[string]int `json:"transaction_phases"`
+	TxCount           int            `json:"tx_count"`
+	TxProcessingCount int            `json:"tx_processing_count"`
+	EnvelopeTypes     map[string]int `json:"envelope_types"`
+	MuxedAccounts     map[string]int `json:"muxed_accounts"`
+	PreconditionTypes map[string]int `json:"precondition_types"`
+	SignerKeyTypes    map[string]int `json:"signer_key_types"`
+	OperationTypes    map[string]int `json:"operation_types"`
+	TxResultCodes     map[string]int `json:"tx_result_codes"`
+	InnerResultCount  int            `json:"inner_result_count"`
+	TransactionMetaVs map[string]int `json:"transaction_meta_vs"`
 }
 
 func main() {
