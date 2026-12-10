@@ -1,7 +1,8 @@
 # Project Status: Stellar Integrity Workbench
 
 **Repository:** `LedgerWorkbench/stellar-integrity-workbench`
-**Default Branch (`main`) Baseline (Phase 9 Merged):** `ccbd60eb91f2f70017a5044b2f464e08455bef43`
+**Phase 9 Integration Baseline (`main`, PR #4 Merged):** `ccbd60eb91f2f70017a5044b2f464e08455bef43`
+**Current `main` HEAD at Audit Start:** `c329f70266afd91de9a1d386c509b5bd1a690e9c` (`docs(phase9): reconcile main status and ADR-003 after PR #4 merge`)
 **Phase 6 Baseline (`feat/core-engine-foundation`):** `620d8f3c0a627f693060d97a523cc27575ef5c6a` (unchanged)
 **Phase 7 Baseline (`feat/js-adapter-conformance`):** `41d59c8d497de65ef502a98fd34c2d4c65c9c628` (unchanged)
 **Phase 8 Baseline (`feat/phase8-rust-xdr-conformance`):** merged to `main` at `39cb8a36f45d53ee0ee7140e479a688a4ed7c0b2`
@@ -418,7 +419,7 @@ Segment 1 output's lowest checkpoint entry was ledger `65824767` with hash `0fc0
   - `Core Engine CI` run `48658290355` (#28, `pull_request`, `2c00851`): `completed` / `success` (`2m18s`, all 13 verification steps passed).
   - `Core Engine CI` run `48664598556` (#29, `push`, `19b7a637`) and run `48664611982` (#30, `pull_request`, `19b7a637`): both `completed` / `success` (`2m17s`, all 13 verification steps passed).
   - `Core Engine CI` run `48668738116` (#34, `push`, `9d64228f`) and run `48668747949` (#35, `pull_request`, `9d64228f`): both `completed` / `success`.
-  - **Post-merge `main` CI:** `Core Engine CI` run **`48670531959`** (run **#38**, `push` on `main`, `ccbd60eb91f2f70017a5044b2f464e08455bef43`, `https://github.com/LedgerWorkbench/stellar-integrity-workbench/actions/runs/48670531959`): **`completed` / `success`**.
+  - **Post-merge `main` CI:** `Core Engine CI` run **`48670531959`** (run **#38**, `push` on `main`, `ccbd60eb91f2f70017a5044b2f464e08455bef43`, `https://github.com/LedgerWorkbench/stellar-integrity-workbench/actions/runs/48670531959`): **`completed` / `success`**; and run **`48671839214`** (run **#39**, `push` on `main`, `c329f70266afd91de9a1d386c509b5bd1a690e9c`, `https://github.com/LedgerWorkbench/stellar-integrity-workbench/actions/runs/48671839214`): **`completed` / `success`** (`2m27s`, all 13 verification steps passed).
 - **ADR-003 Section 17.2 Acceptance Gate Summary:**
   1. **Historical fixture inventory (6 dimensions):** Met with documented owner scope qualification (`20000000`, `25000000`, `50496895` on Pubnet; `5818357` [Op `25`], `6059628` [Op `26`] on Testnet; complete-LCM `TransactionMetaV0`/`V1` explicitly waived `2026-12-09`; raw captures stored externally per policy).
   2. **Direct XDR inspection & feature assertions:** Met (`tools/inspect-ledger-features` + direct XDR inspection across all historical captures, including `26/26` `TransactionMetaV3` in `50496895`).
@@ -432,4 +433,4 @@ Segment 1 output's lowest checkpoint entry was ledger `65824767` with hash `0fc0
   - **PR #4 (`MERGED` at `ccbd60eb91f2f70017a5044b2f464e08455bef43`, `2026-12-10T23:15:07Z`):** `feat/phase9-operation-conformance` → `main` (`https://github.com/LedgerWorkbench/stellar-integrity-workbench/pull/4`) — Phase 9 Units 0–8 integrated into `main` with green `Core Engine CI` run `48670531959` (#38).
   - Project-wide documentation audit (e.g., `CHANGELOG.md`, `ARCHITECTURE.md`, `docs/architecture/core-engine.md`) remains to be performed as the next task.
   - Node.js 20 deprecation annotation on pinned GitHub Actions `actions/checkout@v4.2.2` and `actions/setup-go@v5.6.0` (non-failing; track in future CI maintenance).
-- **Exact Next Task:** **Perform the final project-wide documentation audit.**
+- **Exact Next Task:** **Complete owner review and merge of the post-merge status and changelog reconciliation PR, then proceed with the next approved documentation/hygiene unit (broader README and cross-document cleanup). No new implementation phase is authorized.**
