@@ -2,9 +2,9 @@
 
 - **Repository:** `LedgerWorkbench/stellar-integrity-workbench`
 - **Branch:** `feat/phase9-operation-conformance`
-- **Reviewed HEAD:** `0c55b787890cd969801901195a24fb3c4787038a` (baseline before Unit 7 closure documentation commit)
+- **Reviewed HEAD:** `e16e70fae162d3a5654a5d9969a9a87242fcfb80` (green `Core Engine CI` run `48647635048`, run #27)
 - **Date:** 2026-12-10
-- **Status:** Unit 7 technical verification **COMPLETE** (pending owner review of this documentation closure; Unit 8 is the next authorized unit and has **not** started).
+- **Status:** Unit 7 **FORMALLY COMPLETE.** Phase 9 Unit 8 is the next authorized unit and has **not** started.
 
 ---
 
@@ -389,8 +389,9 @@ Direct inspection of Core `30.0.0` (`0e49751aa9ddf892302cca02cea7f3f5d97df9f1`) 
 
 - **Step 5 vs. Step 6 hash note:** The earlier Step 5 digest `a8679fa9248300c5f6787f5e11406b1d7ee8d3f5e3da7a3cd34b095903a6a902` (`9,479` B) was produced by an ad-hoc Python `json.dumps(..., sort_keys=True)` check over the JSON object, whereas **`5b8c4a22712361c3f94897da5e030d72321a60f88791c8183a2de6df26a2a665`** (`9,479` B) is the authoritative workbench `CanonicalOperationProjectionJSON` serialization (Go struct field order) and matches identically across all three adapters.
 
-### 11.5 Closure Status & Preserved Owner Waivers
+### 11.5 Closure Status, Green CI Verification & Preserved Owner Waivers
 
-- **Preserved owner waivers (Section 10):** Authentic complete-`LedgerCloseMeta` `TransactionMetaV0` and `TransactionMetaV1` coverage remains waived (structurally unemitted by released Stellar Core versions; covered by synthetic tests), and per-transaction `V0`/`V1` metadata testing remains deferred to a possible future phase.
-- **Unit 7 technical verification status:** **COMPLETE** (pending owner review of this documentation closure).
-- **Next authorized unit:** **Phase 9 Unit 8** (not started). Unresolved PR #2 and PR #4 governance/CI items remain separate outstanding work.
+- **Preserved owner waivers & limitations (Section 10):** Authentic complete-`LedgerCloseMeta` `TransactionMetaV0` and `TransactionMetaV1` coverage remains waived (structurally unemitted by released Stellar Core versions; covered by synthetic tests), per-transaction `V0`/`V1` metadata testing remains deferred to a possible future phase, checkpoint-chain deviations remain documented in Section 11.1, and raw `lcm_50496895.xdr` remains stored externally (not committed to Git).
+- **CI formatting fix & GitHub Actions gate (`e16e70fae162d3a5654a5d9969a9a87242fcfb80`):** Formatted `tools/inspect-ledger-features/main.go` (`gofmt -l .`, `git diff --check`, `go vet`, and `2/2` utility tests passed locally). GitHub Actions **`Core Engine CI` run `48647635048` (run #27)** completed with **`success`** across all 13 verification steps (JS adapter, Rust adapter, Go modules, Go formatting, `go vet`, build, unit/integration tests, and race-detector tests).
+- **Unit 7 status:** **FORMALLY COMPLETE.**
+- **Next authorized unit:** **Phase 9 Unit 8** (not started). Separate governance/release items **PR #2** (`OPEN`, `MERGEABLE`) and **PR #4** (`OPEN`, `MERGEABLE`) remain open and unmerged.
