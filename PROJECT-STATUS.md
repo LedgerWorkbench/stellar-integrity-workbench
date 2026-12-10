@@ -1,94 +1,45 @@
 # Project Status: Stellar Integrity Workbench
 
 **Repository:** `LedgerWorkbench/stellar-integrity-workbench`
-**Active Feature Branch:** `feat/phase8-rust-xdr-conformance`
-**Main Baseline:** `0bb24baf9954e4c96a8b04b13187a791e699063d` (unchanged)
-**Phase 6 Baseline (`feat/core-engine-foundation`):** `620d8f3c0a627f693060d97a523cc27575ef5c6a` (unchanged)
-**Phase 7 Baseline (`feat/js-adapter-conformance`):** `41d59c8d497de65ef502a98fd34c2d4c65c9c628` (unchanged)
+**Main baseline:** `39cb8a36f45d53ee0ee7140e479a688a4ed7c0b2` (Phase 8 merged)
+**Phase 9 implementation branch:** `feat/phase9-operation-conformance`
+**Phase 9 implementation head:** `19b7a6375abdd401e9722f593f940b28b3c1a787`
+**ADR documentation branch:** `docs/adr-003-historical-operation-conformance`
 
-## 1. Completed Phases and Implementation Units
+## 1. Completed phases
 
-### Phase 6: Core Engine Foundation (`feat/core-engine-foundation`, `620d8f3`)
-- Corpus manifest schema (`1.0.0`), root-confined `localfile.Store`, Adapter Process Protocol v1, `go-ingest-adapter` (`github.com/stellar/go-stellar-sdk v0.9.0`), typed assertion engine, immutable `O_EXCL` `0400` evidence bundles, JSON/Markdown reporting, pre-persistence `reportsafety`, `workbench-worker` CLI, and GitHub Actions CI.
+- **Phase 6 — Core Engine Foundation:** Go core, corpus manifest, root-confined local storage, adapter protocol, evidence bundles, reporting, worker CLI, and CI.
+- **Phase 7 — JavaScript SDK integration:** Independent JS XDR adapter, shared projection v1, comparison workflow, and authentic Pubnet ledger 65695102 two-way verification.
+- **Phase 8 — Rust adapter and multi-way conformance:** Independent Rust XDR adapter, three-adapter registry, comparison report v2, multi-way comparison, and authentic Pubnet ledger 65695102 three-way parity. Merged to `main` at `39cb8a36`.
+- **Phase 9 — Operation-level conformance:** Units 0–8 are complete on `feat/phase9-operation-conformance`. The work adds bounded `ops-1` projections in Go, JavaScript, and Rust; canonical enum mappings; multi-way operation comparison; worker integration; historical fixture verification; acceptance tests; CI and documentation updates.
 
-### Phase 7: Independent JavaScript SDK Integration (`feat/js-adapter-conformance`, `41d59c8`)
-- ADR-001, shared `LedgerSemanticProjection` v1 contract and canonical SHA-256 hashing, `adapters/js-xdr-adapter` (`@stellar/stellar-sdk@17.4.0` on Node.js `24.21.0`), `ProcessRunner` fixed-arg execution, two-way `comparison-report.schema.json` (`1.0.0`), `workbench-worker compare`, and authentic Pubnet ledger `65695102` two-way verification.
+## 2. Phase 9 completion evidence
 
-### Phase 8: Independent Rust XDR Adapter & Multi-Way Conformance (`feat/phase8-rust-xdr-conformance`)
-- **Unit 0 (`e9bd064`):** Accepted ADR-002 ([`docs/architecture/adr-002-rust-xdr-conformance.md`](docs/architecture/adr-002-rust-xdr-conformance.md)).
-- **Unit 1 (`71c3a83`):** Verified stable `rustc 1.97.1` / `cargo 1.97.1` compatibility with `stellar-xdr = "=30.0.0"` (`rust-version = "1.87.0"`), explicit `Limits`, trailing-byte rejection, and committed `Cargo.lock`.
-- **Units 2–4 (`0556352`, `84e059c`, `a4925ae`):** Independent Rust XDR adapter (`adapters/rust-xdr-adapter`) implementing Protocol v1, `LedgerCloseMeta` V0/V1/V2 decoding (`Limits { depth: 500, len }`), and `LedgerSemanticProjection` v1.
-- **Unit 5 (`91e36a0`):** Registered `rust-xdr` in `internal/adapter.NewProductionRegistry` with `ProcessRunner` integration tests.
-- **Units 6–7 (`06f9905`, `e870bfc`):** Added `schemas/comparison-report-v2.schema.json` (`2.0.0`), adapter-neutral `CompareProjectionsMulti` (2–8 allowlisted adapters, disagreement groups), `WriteComparisonReportV2`, and `schema_version`-dispatched `VerifyComparisonReport` (`1.0.0` & `2.0.0`).
-- **Unit 8 (`007cf81`):** Updated `workbench-worker compare` to default to all registered adapters (`go-ingest,js-xdr,rust-xdr`) with optional `--adapters` selection and 3-way synthetic V0/V1/V2, discrepancy, partial-failure, and `NODE_OPTIONS` tests.
-- **Unit 9 (`fd2d115`):** Verified three-way parity on authentic Pubnet ledger `65695102`.
-- **Unit 10 (`0c6c59c`, docs):** Updated `.github/workflows/core-ci.yml` with pinned `dtolnay/rust-toolchain` (`1.97.1`), updated documentation, and ran clean-clone verification.
+- **Unit 7:** Formal closure recorded in commits `9104f9617fec6e42ade73057f02fc9e291906c10` and `e16e70fae162d3a5654a5d9969a9a87242fcfb80`. Authentic Pubnet ledger 50496895 was verified as a complete-LCM TransactionMetaV3 fixture; three-adapter parity reported 259 field comparisons and zero discrepancies. Testnet fixtures verified operation types 25 and 26.
+- **Unit 8 CI branch trigger:** `7151d62`.
+- **Unit 8 documentation/status reconciliation:** `19b7a6375abdd401e9722f593f940b28b3c1a787`.
+- **Clean-clone verification (reported for Unit 8):** JavaScript 11/11 tests; Rust 9/9 checks/tests; Go 13/13 packages, including race tests; formatting, vet, build, and module verification passed. Raw historical XDR fixtures are intentionally external to Git; the environment-dependent historical test skips when no fixture path is supplied.
+- **GitHub Actions on Unit 8 head:** Core Engine CI push run [48664598556](https://github.com/LedgerWorkbench/stellar-integrity-workbench/actions/runs/48664598556) and pull-request run [48664611982](https://github.com/LedgerWorkbench/stellar-integrity-workbench/actions/runs/48664611982) both completed successfully.
 
-## 2. Relevant Phase 8 Commit SHAs
+These records establish completed implementation units and reported verification. They do not establish that Phase 9 has been merged into `main` or released.
 
-| Commit | Summary |
-|---|---|
-| `e9bd064` | `docs(phase8): accept ADR-002 for Rust XDR adapter and multi-way conformance` |
-| `71c3a83` | `build(rust-adapter): validate Rust 1.97.1 toolchain and pin stellar-xdr 30.0.0` |
-| `0556352` | `feat(rust-adapter): implement protocol v1` |
-| `84e059c` | `feat(rust-adapter): decode LedgerCloseMeta V0/V1/V2 and emit projection v1` |
-| `a4925ae` | `fix(rust-adapter): omit non-schema level field from diagnostics` |
-| `91e36a0` | `feat(adapter): register rust-xdr in production registry` |
-| `06f9905` | `feat(schemas): add comparison-report v2.0.0 schema` |
-| `e870bfc` | `feat(evidence): implement multi-way comparison and v1/v2 verifier` |
-| `007cf81` | `feat(worker): integrate rust-xdr and multi-way comparison` |
-| `fd2d115` | `test(conformance): verify three-way ledger 65695102 parity` |
-| `0c6c59c` | `ci: verify Rust XDR adapter and three-way conformance` |
-| `7dbdf3b` | `test(adapter): use 30s timeout for Node.js cold start under race detector` |
+## 3. Owner-approved scope qualifications and remaining limitations
 
-### Add this verification record
+- Authentic complete-`LedgerCloseMeta` TransactionMetaV0/V1 coverage is waived based on the historical Stellar Core emission boundary; synthetic V0/V1 tests remain.
+- Per-transaction V0/V1 metadata testing is deferred to a possible future phase.
+- Operation types 25 and 26 were verified using Testnet fixtures because BigQuery billing access was unavailable.
+- Raw historical XDR captures remain external to Git; provenance, integrity, and verification records are documented in the validation inventory.
+- SCP checkpoint-chain verification deviations are documented in the Unit 7 evidence record.
+- `ProcessRunner` provides bounded subprocess execution, not an OS-level memory sandbox.
+- Node.js 20 deprecation annotations in pinned GitHub Actions are non-failing maintenance items.
+- The project-wide documentation audit remains deferred until implementation integration, as previously agreed.
 
-**Current-head GitHub Actions verification**
+## 4. Open pull requests and governance
 
-- Workflow: Core Engine CI, run #12.
-- Commit: `7dbdf3bdb0bbd9c826652942cd3bc5cc242eaf2c`.
-- Runner: Ubuntu 24.04.
-- Result: SUCCESS.
-- JavaScript adapter checks and tests: passed.
-- Rust formatting, checks, tests and release build: passed.
-- Go module verification, formatting, vet and build: passed.
-- Go unit and integration tests: passed.
-- `go test -race ./... -count=1`: passed.
-- All 13 verification steps completed successfully.
+- **PR #2 — ADR-003:** [Open](https://github.com/LedgerWorkbench/stellar-integrity-workbench/pull/2), documentation branch `docs/adr-003-historical-operation-conformance` → `main`. This PR contains the ADR and this status record.
+- **PR #4 — Phase 9 implementation:** [Open](https://github.com/LedgerWorkbench/stellar-integrity-workbench/pull/4), branch `feat/phase9-operation-conformance` → `main`.
+- Both PRs were verified open and unmerged on 2026-12-10. Neither is authorized to merge automatically. The repository owner retains each merge decision.
 
-The earlier manual clean-clone attempt's original logs are unavailable. The successful current-head GitHub Actions run provides fresh-checkout verification after the timeout adjustment.
+## 5. Exact next task
 
-### Phase 8 closure status
-
-Phase 8 implementation and current-head CI verification are complete. The remaining task is governance review and merge approval. Phase 9 must not begin implementation until its architecture decision, ADR-003, has been reviewed and accepted.
-
-## 3. Verification Results
-
-- **Local Unit 8/9 & Rust checks:**
-  - `adapters/rust-xdr-adapter`: `cargo fmt --check`, `cargo check --locked`, `cargo test --locked` (`5/5` passed), `cargo build --release --locked` passed.
-  - `go test ./internal/adapter/... -count=1`: passed.
-  - `go test ./internal/evidence/... -count=1`: passed.
-  - `go test ./cmd/workbench-worker/... -count=1`: passed (`78.030s`).
-- **Clean-clone verification & GitHub Actions CI:** Executed in Unit 10 below.
-
-## 4. Authentic Sample Verification Status (Pubnet Ledger 65695102)
-
-- **Status:** **VERIFIED (`match`, exit code `0`, `0` discrepancies)**
-- **Input Integrity:** `1,653,776` bytes; SHA-256 `0316872e732b0e341f69f92af0c589a1432309b6c4ef19860ee16423f738e9a3` (exact match).
-- **Three-Way Comparison (`workbench-worker compare`, `cmp_28486388ead51cf5422aa0d364a0e9a7`, `schema_version: "2.0.0"`):**
-  - `go-ingest` (`v0.9.0`, `run_cd0f21a54686f6c16f8dac38321d57a5`): `completed`, `pass`, `projection_sha256`: `6bda26f190b207f033a7023de7b79c9b36f4a0e8d21dd6c9ce93c85b33b5cc5c`.
-  - `js-xdr` (`17.4.0`, `run_6f12a890e1ecc0fddf40a1c933686e1f`): `completed`, `pass`, `projection_sha256`: `6bda26f190b207f033a7023de7b79c9b36f4a0e8d21dd6c9ce93c85b33b5cc5c`.
-  - `rust-xdr` (`30.0.0`, `run_6f2d03a688e646b68e376a954f69eada`): `completed`, `pass`, `projection_sha256`: `6bda26f190b207f033a7023de7b79c9b36f4a0e8d21dd6c9ce93c85b33b5cc5c`.
-  - `233` exact field comparisons (`12` header/ledger/tx summary fields + `221` ordered transaction hashes, `hashes_truncated: false`), `0` discrepancies.
-
-## 5. Remaining Limitations
-
-- Local-only execution; remote manifest/input fetching, remote object storage, and digital signatures are not implemented.
-- Cross-SDK comparison covers `LedgerSemanticProjection` v1 fields only; non-projected raw XDR fields are outside v1 scope.
-- `ProcessRunner` provides bounded subprocess isolation, not full OS container, memory cgroup, or network-namespace isolation.
-- Pattern-based sensitive-content detection in `internal/reportsafety` is defense in depth, not exhaustive secret detection.
-- No independent security audit has been performed.
-
-## 6. Exact Next Implementation Task
-
-- Review and merge Phase 7/8 feature work per repository governance, or proceed to **Phase 9** (expanding `LedgerSemanticProjection` / differential corpus regression cases across additional historical Stellar protocol transitions and operation-level fields).
+Complete owner governance review of the reconciled PR #2. If approved, merge PR #2 only with explicit owner authorization. Then reconcile PR #4 against the resulting `main`, rerun and verify its required CI, and present it for a separate merge decision. After implementation integration and owner authorization, perform the final project-wide documentation audit.
