@@ -150,6 +150,7 @@ go mod verify
 - [`docs/architecture/operation-projection-ops1.md`](docs/architecture/operation-projection-ops1.md) — `OperationSemanticProjection` (`ops-1`) contract, enum mappings, and resource budget
 - [`docs/architecture/adr-001-js-adapter-integration.md`](docs/architecture/adr-001-js-adapter-integration.md) — ADR-001: Independent JavaScript SDK integration
 - [`docs/architecture/adr-002-rust-xdr-conformance.md`](docs/architecture/adr-002-rust-xdr-conformance.md) — ADR-002: Independent Rust XDR adapter and multi-way conformance
+- [`docs/architecture/adr-003-historical-protocol-regression-and-operation-level-conformance.md`](docs/architecture/adr-003-historical-protocol-regression-and-operation-level-conformance.md) — ADR-003: Historical protocol regression corpus and operation-level conformance
 - [`docs/validation/ledger-sample-65695102.md`](docs/validation/ledger-sample-65695102.md) — Authentic Pubnet ledger sample provenance and local validation notes
 - [`docs/validation/historical-fixture-inventory.md`](docs/validation/historical-fixture-inventory.md) — Historical fixture inventory, provenance, and three-adapter `ops-1` parity records
 - [`docs/validation/unit7-scope-decision.md`](docs/validation/unit7-scope-decision.md) — Phase 9 Unit 7 evidence matrix, owner waivers, and authentic `TransactionMetaV3` verification record
