@@ -390,4 +390,46 @@ Segment 1 output's lowest checkpoint entry was ledger `65824767` with hash `0fc0
 - **Separate Outstanding Governance / Release Items (Verified on GitHub `2026-12-10`, Not Merged):**
   - **PR #2 (`OPEN`, `MERGEABLE`):** `docs/adr-003-historical-operation-conformance` → `main` (`https://github.com/LedgerWorkbench/stellar-integrity-workbench/pull/2`).
   - **PR #4 (`OPEN`, `MERGEABLE`):** `feat/phase9-operation-conformance` → `main` (`https://github.com/LedgerWorkbench/stellar-integrity-workbench/pull/4`).
-- **Exact Next Task:** **Begin Phase 9 Unit 8 (next authorized unit; not started). Separate PR #2 and PR #4 governance/release items remain open until Phase 9 completion and merge approval.**
+- **Historical next task (completed in Unit 8 below):** Completed Phase 9 Unit 8 CI review, clean-clone verification, documentation reconciliation, and ADR-003 Section 17.2 acceptance review.
+
+---
+
+### Phase 9 Unit 8: CI, Documentation, Clean-Clone Verification & Acceptance Review (2026-12-10)
+
+- **Unit 8 Status:** **COMPLETE** (pending owner review and separate PR #2 / PR #4 governance & merge decisions; Phase 9 is **not** declared merged/closed until governance review and open PR gates are resolved).
+- **Phase 9 Unit Summary (Units 0–8):**
+  - **Unit 0 (`b98cd71`):** ADR-003 acceptance branch & `feat/phase9-operation-conformance` initialized from `main` (`39cb8a36`).
+  - **Unit 1 (`cc7bb1d`):** `tools/inspect-ledger-features` and `docs/validation/historical-fixture-inventory.md`.
+  - **Unit 2:** `OperationSemanticProjection` (`ops-1`), canonical enum tables, strict JSON schema, and calibrated `32` txs / `200` ops / `24 KiB` budget (`internal/evidence/op_budget_test.go`).
+  - **Unit 3 (`dd44ed3`, `68c65a9`):** Go (`go-ingest`) `decode_ledger_operations` + boundary tests.
+  - **Unit 4 (`3775615`, `0752089`):** JavaScript (`js-xdr`) `decode_ledger_operations` + Go/JS conformance tests.
+  - **Unit 5 (`632a805`):** Rust (`rust-xdr`) `decode_ledger_operations` + Go/Rust conformance tests.
+  - **Unit 6 (`21dae59`, `e7fe358`, `66d3ab2`, `5d174a2`):** Multi-way `CompareOperationProjectionsMulti`, worker `--operation` integration, `comparison_context` enforcement, and `tx_set_summary.envelope_count` corrective fix across Go/JS/Rust.
+  - **Unit 7 (`93bf04b`..`2c00851`):** Authentic historical 3-adapter `ops-1` parity on Pubnet `20000000`, `25000000`, and SCP-anchored `50496895` (`TransactionMetaV3`, `259` field comparisons, `0` diffs), Testnet `5818357` (Op `25`) & `6059628` (Op `26`), owner-approved `V0`/`V1` complete-LCM waiver, Go formatting CI fix (`e16e70f`), and green `Core Engine CI` runs `48647635048` (#27) & `48658290355` (#28).
+  - **Unit 8 (`7151d62` + this documentation commit):** Added `feat/phase9-operation-conformance` to `on.push.branches` in `.github/workflows/core-ci.yml`, executed full clean-clone verification, reconciled Phase 9 documentation (`README.md`, `docs/architecture/adapter-compatibility.md`, `docs/architecture/cross-sdk-comparison.md`, `docs/architecture/operation-projection-ops1.md`, `PROJECT-STATUS.md`), and audited ADR-003 Section 17.2 acceptance criteria.
+- **Clean-Clone Verification (2026-12-10, fresh clone of `origin/feat/phase9-operation-conformance` at `2c00851d0b08b87b7749cb5213f2a110c80cb9af` in `/tmp/unit8_clean_clone`):**
+  - Toolchains: `go1.25.1 linux/amd64`, Node `v24.21.0` / `npm 11.19.0`, `rustc 1.97.1` / `cargo 1.97.1`.
+  - `(cd adapters/js-xdr-adapter && npm ci && npm run check && npm test)`: **PASS** (`11/11`, `0` failed, `0` skipped, `9.77s`, exit `0`).
+  - `(cd adapters/rust-xdr-adapter && cargo fmt --check && cargo check --locked && cargo test --locked && cargo build --release --locked)`: **PASS** (`9/9`, `0` failed, release build succeeded, exit `0`).
+  - `go mod verify`, `gofmt -l .` (`0` unformatted), `go vet ./...`, `go build ./...`, and binary builds (`./bin/go-ingest-adapter`, `./bin/workbench-worker`, `./bin/rust-xdr-adapter`): **PASS** (exit `0`).
+  - `go test ./... -count=1`: **PASS** (`13/13` Go test packages, `cmd/workbench-worker` `102.079s`, exit `0`).
+  - `go test -race ./... -count=1`: **PASS** (`13/13` Go test packages, `cmd/workbench-worker` `161.686s`, exit `0`).
+  - **External fixture distinction:** Raw historical `.xdr` binaries are intentionally external to Git; `TestWorker_CompareOps1_HistoricalFixtureFromEnv` skips cleanly when `WORKBENCH_HISTORICAL_LCM_PATH` is unset, while all self-contained unit, conformance, and synthetic 3-way end-to-end tests pass without network access or local caches.
+- **GitHub Actions CI Evidence:**
+  - `Core Engine CI` run `48647635048` (#27, `pull_request`, `e16e70f`): `completed` / `success` (`2m20s`, all 13 verification steps passed).
+  - `Core Engine CI` run `48658290355` (#28, `pull_request`, `2c00851`): `completed` / `success` (`2m18s`, all 13 verification steps passed).
+  - Post-push CI for Unit 8 commits (`7151d62` + documentation commit) will run on both `push` (`feat/phase9-operation-conformance`) and `pull_request` (PR #4).
+- **ADR-003 Section 17.2 Acceptance Gate Summary:**
+  1. **Historical fixture inventory (6 dimensions):** Met with documented owner scope qualification (`20000000`, `25000000`, `50496895` on Pubnet; `5818357` [Op `25`], `6059628` [Op `26`] on Testnet; complete-LCM `TransactionMetaV0`/`V1` explicitly waived `2026-12-09`; raw captures stored externally per policy).
+  2. **Direct XDR inspection & feature assertions:** Met (`tools/inspect-ledger-features` + direct XDR inspection across all historical captures, including `26/26` `TransactionMetaV3` in `50496895`).
+  3. **All three pinned SDKs decode every selected fixture:** Met (`go-ingest` `v0.9.0`, `js-xdr` `17.4.0`, `rust-xdr` `30.0.0`).
+  4. **Versioned, exhaustive canonical enum mapping table + cross-SDK tests:** Met (`internal/adapter/op_enums.go`, `adapters/js-xdr-adapter/src/op_enums.js`, `adapters/rust-xdr-adapter/src/op_enums.rs`, Go/JS & Go/Rust conformance tests).
+  5. **Representative & worst-case serialized-size measurements within `1 MiB` + no silent truncation:** Met (`internal/evidence/op_budget_test.go`, calibrated `32` txs / `200` ops / `24 KiB` ceilings, worst-case 8-way mismatch `897,938` B `<= 1,048,576` B).
+  6. **Cross-SDK boundary & classification tests for `decode_ledger_operations`:** Met across Go, JS, and Rust unit, boundary, conformance, and worker test suites (`13/13` Go packages + `-race`, JS `11/11`, Rust `9/9`).
+  7. **Regression tests for v1 evidence bundles & v1.0.0/v2.0.0 comparison reports:** Met (`decode_ledger_meta` default preserved, legacy v2.0.0 without `comparison_context` decoded cleanly, `WriteComparisonReportV2` requires `comparison_context`).
+- **Remaining Limitations, Open PRs & Governance Gates (Not Merged):**
+  - **PR #2 (`OPEN`, `MERGEABLE`):** `docs/adr-003-historical-operation-conformance` → `main` (`https://github.com/LedgerWorkbench/stellar-integrity-workbench/pull/2`) — ADR-003 document is not yet merged to `main`.
+  - **PR #4 (`OPEN`, `MERGEABLE`):** `feat/phase9-operation-conformance` → `main` (`https://github.com/LedgerWorkbench/stellar-integrity-workbench/pull/4`) — Phase 9 implementation PR.
+  - Project-wide documentation audit (e.g., `CHANGELOG.md`, `ARCHITECTURE.md`, `docs/architecture/core-engine.md`) deferred to the final documentation audit per agreed workflow.
+  - Node.js 20 deprecation annotation on pinned GitHub Actions `actions/checkout@v4.2.2` and `actions/setup-go@v5.6.0` (non-failing; track in future CI maintenance).
+- **Exact Next Task:** **Owner governance and release review of PR #2 (ADR-003) and PR #4 (Phase 9 implementation) after verifying green GitHub Actions CI on the Unit 8 commits, followed by the separate final project-wide documentation audit when authorized.**

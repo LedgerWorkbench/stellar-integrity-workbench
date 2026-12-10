@@ -30,7 +30,7 @@ Derived directly from `github.com/stellar/go-stellar-sdk@v0.9.0` (`xdr/xdr_gener
 
 Measured in `internal/evidence/op_budget_test.go` (`TestOperationBudgetMeasurements`) using `CanonicalOperationProjectionJSON` (`json.Marshal` + `MaxOperationProjectionBytes` check) and `buildFaithfulOpsComparisonReportV2` (`json.MarshalIndent` + trailing `\n` + `evidence.DecodeAndValidateComparisonReportV2` against `schemas/comparison-report-v2.schema.json`, covering **all** `ops-1` leaves: top-level, `ledger`, `tx_set_summary`, all `27` `op_type_counts`, all `6` `tx_processing[i]` fields, and all `op_result_codes[j]`):
 
-> **Methodology Note:** Because production `CompareProjectionsMulti` currently accepts `LedgerSemanticProjection` v1 (Unit 6 will add `ops-1` comparison integration), `buildFaithfulOpsComparisonReportV2` uses a faithful `ops-1` comparison fixture with production `DisagreementGroup`, `Detail`, `json.MarshalIndent`, `\n`, and `DecodeAndValidateComparisonReportV2` schema validation.
+> **Methodology Note:** At Unit 2 measurement time, `buildFaithfulOpsComparisonReportV2` modeled the `ComparisonReportV2` contract using production `DisagreementGroup`, `Detail`, `json.MarshalIndent`, `\n`, and `DecodeAndValidateComparisonReportV2` schema validation. Production multi-way `ops-1` comparison (`evidence.CompareOperationProjectionsMulti`) and `comparison_context` enforcement were subsequently implemented in Unit 6.
 
 | Scenario | Txs | Ops | Projection (B) | Adapters | Compared Leaves | Discrepancies | `ComparisonReportV2` (B) | Schema Valid & `<= 1 MiB`? |
 |---|---|---|---|---|---|---|---|---|
