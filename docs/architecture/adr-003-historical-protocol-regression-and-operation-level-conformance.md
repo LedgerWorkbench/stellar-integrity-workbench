@@ -4,7 +4,7 @@
 Historical Protocol Regression Corpus and Bounded Operation-Level Cross-SDK Conformance
 
 ## 2. Status
-**Accepted** (independently reviewed and architecturally accepted; progression to Phase 9 Unit 0 is authorized — Phase 9 implementation has not yet started)
+**Accepted; Phase 9 implementation Units 0–8 complete (2026-12-10).** ADR-003 was accepted before implementation began. The implementation was subsequently completed on `feat/phase9-operation-conformance` and is submitted separately in [PR #4](https://github.com/LedgerWorkbench/stellar-integrity-workbench/pull/4). Units 0–8 completion does not mean Phase 9 has been merged or released; PR #2 (this ADR) and PR #4 remain open pending owner governance and merge decisions.
 
 ## 3. Date
 2026-12-02
