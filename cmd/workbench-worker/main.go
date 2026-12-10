@@ -95,6 +95,7 @@ func runCommand(ctx context.Context, args []string, stdout, stderr io.Writer, lo
 	fs.StringVar(&cfg.InputObject, "input", "", "canonical corpus-relative object path")
 	fs.StringVar(&cfg.OutputDir, "output-dir", "", "existing output directory for evidence and reports")
 	fs.StringVar(&cfg.AdapterID, "adapter", adapter.AdapterIDGoIngest, "registered adapter ID to execute (go-ingest, js-xdr, or rust-xdr)")
+	fs.StringVar(&cfg.Operation, "operation", adapter.OperationDecodeLedgerMeta, "adapter operation to execute (decode_ledger_meta or decode_ledger_operations)")
 	fs.BoolVar(&cfg.JSONOutput, "json", false, "emit machine-readable JSON output to stdout")
 	fs.Int64Var(&cfg.TimeoutMs, "timeout-ms", adapter.DefaultTimeoutMs, "adapter execution timeout in milliseconds")
 	fs.Int64Var(&cfg.MaxInputBytes, "max-input-bytes", localfile.DefaultMaxBytes, "maximum allowed input bytes")
@@ -141,6 +142,7 @@ func compareCommand(ctx context.Context, args []string, stdout, stderr io.Writer
 	fs.StringVar(&cfg.InputObject, "input", "", "canonical corpus-relative object path")
 	fs.StringVar(&cfg.OutputDir, "output-dir", "", "existing output directory for evidence and comparison reports")
 	fs.StringVar(&cfg.CompareAdapters, "adapters", "", "comma-separated registered adapter IDs to compare (default: go-ingest,js-xdr,rust-xdr)")
+	fs.StringVar(&cfg.Operation, "operation", adapter.OperationDecodeLedgerMeta, "adapter operation to execute (decode_ledger_meta or decode_ledger_operations)")
 	fs.BoolVar(&cfg.JSONOutput, "json", false, "emit machine-readable JSON output to stdout")
 	fs.Int64Var(&cfg.TimeoutMs, "timeout-ms", adapter.DefaultTimeoutMs, "adapter execution timeout in milliseconds")
 	fs.Int64Var(&cfg.MaxInputBytes, "max-input-bytes", localfile.DefaultMaxBytes, "maximum allowed input bytes")
@@ -220,6 +222,7 @@ Run flags:
   --output-dir        Existing output directory for evidence and reports (required)
   --adapter           Registered adapter ID for run: go-ingest (default), js-xdr, or rust-xdr
   --adapters          Comma-separated registered adapter IDs for compare (default: all registered)
+  --operation         Adapter operation: decode_ledger_meta (default) or decode_ledger_operations
   --json              Emit machine-readable JSON output to stdout
   --timeout-ms        Adapter timeout in milliseconds (default: 30000)
   --max-input-bytes   Maximum allowed input size in bytes (default: 67108864)

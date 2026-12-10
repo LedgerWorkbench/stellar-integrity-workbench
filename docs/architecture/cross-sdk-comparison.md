@@ -1,6 +1,6 @@
 # Cross-SDK Comparison Architecture
 
-**Phase:** 8 — Independent Rust XDR Adapter & Multi-Way Conformance
+**Phase:** 8–9 — Multi-Way Conformance (`v1` and `ops-1`)
 **ADRs:** [`adr-001-js-adapter-integration.md`](adr-001-js-adapter-integration.md), [`adr-002-rust-xdr-conformance.md`](adr-002-rust-xdr-conformance.md)
 **Comparison Schemas:** [`schemas/comparison-report.schema.json`](../../schemas/comparison-report.schema.json) (`1.0.0`), [`schemas/comparison-report-v2.schema.json`](../../schemas/comparison-report-v2.schema.json) (`2.0.0`)
 
@@ -12,7 +12,7 @@ Stellar Integrity Workbench compares **independent** Stellar XDR implementations
 2. **`js-xdr`**: Node.js 24 (`@stellar/stellar-sdk@17.4.0`, exact pin) via `adapters/js-xdr-adapter/src/index.js`.
 3. **`rust-xdr`**: Rust (`stellar-xdr = "=30.0.0"`, `rustc 1.97.1`) via `adapters/rust-xdr-adapter`.
 
-All adapters emit `LedgerSemanticProjection` v1 (`projection_version: "1"`).
+All adapters emit `LedgerSemanticProjection` v1 (`projection_version: "1"`, default `decode_ledger_meta`) and opt-in `OperationSemanticProjection` (`projection_version: "ops-1"`, `decode_ledger_operations`; see [`operation-projection-ops1.md`](operation-projection-ops1.md)).
 
 ## 2. Execution & Comparison Pipeline
 
@@ -21,9 +21,9 @@ When `workbench-worker compare` runs (defaulting to `go-ingest,js-xdr,rust-xdr`,
 1. **Single Verified Input:** The corpus manifest (`reportsafety.ValidateJSON` + `corpus.ValidateManifestBytes`) and `LedgerCloseMeta` binary (`localfile.Store.LoadAndVerifyInput`) are validated once.
 2. **Independent Subprocess Runs:** `ProcessRunner` executes each allowlisted adapter in separate `0700` temp workspaces with `0400` read-only `input.xdr`, stripped environments, and Protocol v1 stdin/stdout contracts.
 3. **Independent Evidence Persistence:** Each adapter produces its own `<run_id>/` immutable evidence bundle and `<run_id>.json` / `<run_id>.md` reports, even if another adapter fails.
-4. **Canonical Projection Hashing:** `adapter.CanonicalProjectionHash` computes the SHA-256 of `adapter.CanonicalProjectionJSON` for each `LedgerSemanticProjection`.
-5. **Adapter-Neutral Field Comparison:** `evidence.CompareProjectionsMulti` compares every field in `LedgerSemanticProjection` v1 in deterministic order without sorting hashes or coercing types, storing values keyed by `adapter_id` and grouping disagreements with the responsible adapter IDs.
-6. **Versioned Persistence & Verification:** `evidence.WriteComparisonReportV2` writes `schema_version: "2.0.0"` (`comparison-report-v2.schema.json`), and `evidence.VerifyComparisonReport` dispatches by `schema_version` (`1.0.0` vs `2.0.0`) to preserve Phase 7 v1 report verification without reinterpretation.
+4. **Canonical Projection Hashing:** `adapter.CanonicalProjectionHash` (v1) and `adapter.CanonicalOperationProjectionHash` (`ops-1`) compute the SHA-256 of canonical projection JSON.
+5. **Adapter-Neutral Field Comparison:** `evidence.CompareProjectionsMulti` (v1) and `evidence.CompareOperationProjectionsMulti` (`ops-1`) compare every projected field in deterministic order without sorting ordered arrays or coercing types, storing values keyed by `adapter_id` and grouping disagreements with the responsible adapter IDs.
+6. **Versioned Persistence & Verification:** `evidence.WriteComparisonReportV2` writes `schema_version: "2.0.0"` (`comparison-report-v2.schema.json`) with required trusted `comparison_context` (`{ operation, projection_version }`), and `evidence.VerifyComparisonReport` dispatches by `schema_version` (`1.0.0` vs `2.0.0`, accepting legacy v2.0.0 reports without `comparison_context`) to preserve Phase 7/8 report verification without reinterpretation.
 
 ## 3. Comparison Status & Exit Code Mapping
 

@@ -6,6 +6,7 @@ on:
       - feat/core-engine-foundation
       - feat/js-adapter-conformance
       - feat/phase8-rust-xdr-conformance
+      - feat/phase9-operation-conformance
       - main
   pull_request:
     branches:

@@ -7,7 +7,7 @@ export const MAX_PROJECTED_TX_HASHES = 256;
 const MAX_SAFE_INT_BIGINT = BigInt(Number.MAX_SAFE_INTEGER);
 const MIN_SAFE_INT_BIGINT = BigInt(Number.MIN_SAFE_INTEGER);
 
-function bytesValueToLowerHex(bytesVal, fieldName) {
+export function bytesValueToLowerHex(bytesVal, fieldName) {
   if (!bytesVal || typeof bytesVal.toBytes !== "function") {
     throw new AdapterError(
       EXIT_DECODE_ERROR,
@@ -30,7 +30,7 @@ function bytesValueToLowerHex(bytesVal, fieldName) {
   return hex;
 }
 
-function safeBigIntToNumber(val, fieldName) {
+export function safeBigIntToNumber(val, fieldName) {
   if (typeof val !== "bigint") {
     throw new AdapterError(
       EXIT_DECODE_ERROR,

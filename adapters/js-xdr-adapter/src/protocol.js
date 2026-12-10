@@ -6,6 +6,11 @@ export const ADAPTER_ID = "js-xdr";
 export const ADAPTER_VERSION = "0.1.0";
 export const SDK_VERSION = "17.4.0";
 export const SUPPORTED_OPERATION = "decode_ledger_meta";
+export const SUPPORTED_OPERATION_OPS = "decode_ledger_operations";
+export const SUPPORTED_OPERATIONS = new Set([
+  SUPPORTED_OPERATION,
+  SUPPORTED_OPERATION_OPS,
+]);
 export const SUPPORTED_INPUT_FORMAT = "LedgerCloseMeta";
 
 export const MAX_REQUEST_BYTES = 1024 * 1024;
@@ -167,12 +172,12 @@ export function parseAndValidateRequest(rawText) {
   assertNonEmptyString(req.run_id, "run_id", MAX_ID_LENGTH);
   assertNonEmptyString(req.case_id, "case_id", MAX_ID_LENGTH);
 
-  if (req.operation !== SUPPORTED_OPERATION) {
+  if (!SUPPORTED_OPERATIONS.has(req.operation)) {
     throw new AdapterError(
       EXIT_PROTOCOL_ERROR,
       "protocol",
       "unsupported_operation",
-      `unsupported operation (expected "${SUPPORTED_OPERATION}")`,
+      `unsupported operation "${String(req.operation)}"`,
     );
   }
 

@@ -35,19 +35,26 @@ var (
 	comparisonV2SchemaErr  error
 )
 
+// ComparisonContext identifies the trusted worker operation and expected projection contract.
+type ComparisonContext struct {
+	Operation         string `json:"operation"`
+	ProjectionVersion string `json:"projection_version"`
+}
+
 // ComparisonReportV2 is the adapter-neutral multi-way cross-SDK comparison record (v2.0.0).
 type ComparisonReportV2 struct {
-	SchemaVersion    string                 `json:"schema_version"`
-	ComparisonID     string                 `json:"comparison_id"`
-	CaseID           string                 `json:"case_id"`
-	Classification   domain.Classification  `json:"classification"`
-	CreatedAt        string                 `json:"created_at"`
-	Status           string                 `json:"status"`
-	Input            ComparisonInput        `json:"input"`
-	Runs             []ComparisonRunRef     `json:"runs"`
-	FieldComparisons []MultiFieldComparison `json:"field_comparisons"`
-	Discrepancies    []MultiDiscrepancy     `json:"discrepancies"`
-	Limitations      []string               `json:"limitations"`
+	SchemaVersion     string                 `json:"schema_version"`
+	ComparisonID      string                 `json:"comparison_id"`
+	CaseID            string                 `json:"case_id"`
+	Classification    domain.Classification  `json:"classification"`
+	CreatedAt         string                 `json:"created_at"`
+	Status            string                 `json:"status"`
+	ComparisonContext *ComparisonContext     `json:"comparison_context,omitempty"`
+	Input             ComparisonInput        `json:"input"`
+	Runs              []ComparisonRunRef     `json:"runs"`
+	FieldComparisons  []MultiFieldComparison `json:"field_comparisons"`
+	Discrepancies     []MultiDiscrepancy     `json:"discrepancies"`
+	Limitations       []string               `json:"limitations"`
 }
 
 // MultiFieldComparison records adapter-keyed values for one projection JSON path.
@@ -317,7 +324,31 @@ func DecodeAndValidateComparisonReportV2(raw []byte) (*ComparisonReportV2, error
 	if err := validateUniqueRunRefs(report.Runs); err != nil {
 		return nil, err
 	}
+	if err := validateComparisonContext(report.ComparisonContext); err != nil {
+		return nil, fmt.Errorf("%w: %v", ErrManifestInvalid, err)
+	}
 	return &report, nil
+}
+
+func validateComparisonContext(ctx *ComparisonContext) error {
+	if ctx == nil {
+		return nil
+	}
+	switch ctx.Operation {
+	case adapter.OperationDecodeLedgerMeta:
+		if ctx.ProjectionVersion != adapter.ProjectionVersion {
+			return fmt.Errorf("comparison_context.projection_version %q invalid for operation %q (expected %q)",
+				ctx.ProjectionVersion, ctx.Operation, adapter.ProjectionVersion)
+		}
+	case adapter.OperationDecodeLedgerOperations:
+		if ctx.ProjectionVersion != adapter.OperationProjectionVersion {
+			return fmt.Errorf("comparison_context.projection_version %q invalid for operation %q (expected %q)",
+				ctx.ProjectionVersion, ctx.Operation, adapter.OperationProjectionVersion)
+		}
+	default:
+		return fmt.Errorf("unsupported comparison_context.operation %q", ctx.Operation)
+	}
+	return nil
 }
 
 func validateUniqueRunRefs(runs []ComparisonRunRef) error {
@@ -348,6 +379,12 @@ func WriteComparisonReportV2(outputDir string, report *ComparisonReportV2) (*Com
 	}
 	if err := corpus.ValidateObjectPath(report.Input.ObjectPath); err != nil {
 		return nil, fmt.Errorf("%w: invalid input object_path: %v", ErrInvalidBundleInput, err)
+	}
+	if report.ComparisonContext == nil {
+		return nil, fmt.Errorf("%w: comparison_context is required", ErrInvalidBundleInput)
+	}
+	if err := validateComparisonContext(report.ComparisonContext); err != nil {
+		return nil, fmt.Errorf("%w: %v", ErrInvalidBundleInput, err)
 	}
 	if err := reportsafety.ValidateValue(report); err != nil {
 		return nil, err
@@ -402,6 +439,10 @@ func renderComparisonV2Markdown(report *ComparisonReportV2) []byte {
 	fmt.Fprintf(&b, "- **Case ID:** %s\n", report.CaseID)
 	fmt.Fprintf(&b, "- **Classification:** %s\n", report.Classification)
 	fmt.Fprintf(&b, "- **Comparison Status:** %s\n", report.Status)
+	if report.ComparisonContext != nil {
+		fmt.Fprintf(&b, "- **Operation:** %s\n", report.ComparisonContext.Operation)
+		fmt.Fprintf(&b, "- **Projection Version:** %s\n", report.ComparisonContext.ProjectionVersion)
+	}
 	fmt.Fprintf(&b, "- **Created At (UTC):** %s\n", report.CreatedAt)
 	fmt.Fprintf(&b, "- **Input SHA-256:** %s\n", report.Input.SHA256)
 	fmt.Fprintf(&b, "- **Input Byte Length:** %d\n\n", report.Input.ByteLength)

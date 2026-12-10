@@ -241,30 +241,62 @@ func executeIngest(req *adapter.Request, startTime time.Time, logger *slog.Logge
 
 	detectedType := adapter.InputFormatLedgerCloseMeta
 
-	// Step 3: Build deterministic semantic projection.
-	proj, err := goingest.BuildSemanticProjection(decoded)
-	if err != nil {
-		logger.ErrorContext(ctx, "semantic projection failed", "run_id", req.RunID, "error", err)
-		return mapIngestErrorToResult(err, adapter.DecodeStatusSuccess, &detectedType, baseResult)
-	}
-
-	projBytes, err := json.Marshal(proj)
-	if err != nil {
-		logger.ErrorContext(ctx, "failed to marshal semantic projection", "run_id", req.RunID, "error", err)
+	// Step 3: Build deterministic semantic projection according to req.Operation.
+	var (
+		projBytes []byte
+		capProj   string
+	)
+	switch req.Operation {
+	case adapter.OperationDecodeLedgerMeta:
+		proj, err := goingest.BuildSemanticProjection(decoded)
+		if err != nil {
+			logger.ErrorContext(ctx, "semantic projection failed", "run_id", req.RunID, "error", err)
+			return mapIngestErrorToResult(err, adapter.DecodeStatusSuccess, &detectedType, baseResult)
+		}
+		projBytes, err = json.Marshal(proj)
+		if err != nil {
+			logger.ErrorContext(ctx, "failed to marshal semantic projection", "run_id", req.RunID, "error", err)
+			return baseResult(
+				adapter.ExecutionStatusFailed,
+				exitInternalError,
+				adapter.DecodeStatusSuccess,
+				&detectedType,
+				nil,
+				[]adapter.ResultDiagnostic{
+					{
+						Stage:   "projection",
+						Code:    "projection_marshal_failed",
+						Message: "failed to serialize semantic projection",
+					},
+				},
+				[]string{"decode_ledger_meta", "xdr_safe_unmarshal"},
+			)
+		}
+		capProj = "semantic_projection_v1"
+	case adapter.OperationDecodeLedgerOperations:
+		opProj, err := goingest.BuildOperationProjection(decoded)
+		if err != nil {
+			logger.ErrorContext(ctx, "operation projection failed", "run_id", req.RunID, "error", err)
+			return mapIngestErrorToResult(err, adapter.DecodeStatusSuccess, &detectedType, baseResult)
+		}
+		projBytes, err = adapter.CanonicalOperationProjectionJSON(opProj)
+		if err != nil {
+			logger.ErrorContext(ctx, "failed to marshal operation projection", "run_id", req.RunID, "error", err)
+			return mapIngestErrorToResult(
+				fmt.Errorf("%w: %v", goingest.ErrProjectionLimitExceeded, err),
+				adapter.DecodeStatusSuccess, &detectedType, baseResult,
+			)
+		}
+		capProj = "operation_semantic_projection_ops1"
+	default:
 		return baseResult(
 			adapter.ExecutionStatusFailed,
-			exitInternalError,
-			adapter.DecodeStatusSuccess,
-			&detectedType,
+			exitProtocolError,
+			adapter.DecodeStatusNotAttempted,
 			nil,
-			[]adapter.ResultDiagnostic{
-				{
-					Stage:   "projection",
-					Code:    "projection_marshal_failed",
-					Message: "failed to serialize semantic projection",
-				},
-			},
-			[]string{"decode_ledger_meta", "xdr_safe_unmarshal"},
+			nil,
+			[]adapter.ResultDiagnostic{{Stage: "request", Code: "unsupported_operation", Message: "unsupported operation"}},
+			nil,
 		)
 	}
 
@@ -276,7 +308,7 @@ func executeIngest(req *adapter.Request, startTime time.Time, logger *slog.Logge
 		&detectedType,
 		&rawProj,
 		[]adapter.ResultDiagnostic{},
-		[]string{"decode_ledger_meta", "xdr_safe_unmarshal", "semantic_projection_v1"},
+		[]string{req.Operation, "xdr_safe_unmarshal", capProj},
 	)
 }
 
@@ -316,6 +348,9 @@ func mapIngestErrorToResult(
 	case errors.Is(err, goingest.ErrUnsupportedProtocol):
 		return build(adapter.ExecutionStatusFailed, exitDecodeError, adapter.DecodeStatusUnsupportedProtocol, nil, nil,
 			[]adapter.ResultDiagnostic{{Stage: stage, Code: code, Message: "unsupported Stellar protocol behaviour"}}, nil)
+	case errors.Is(err, goingest.ErrProjectionLimitExceeded):
+		return build(adapter.ExecutionStatusFailed, exitInternalError, defaultDecodeStatus, detectedType, nil,
+			[]adapter.ResultDiagnostic{{Stage: stage, Code: code, Message: "operation projection exceeds ops-1 ceiling"}}, nil)
 	case errors.Is(err, goingest.ErrProjectionFailed):
 		return build(adapter.ExecutionStatusFailed, exitInternalError, defaultDecodeStatus, detectedType, nil,
 			[]adapter.ResultDiagnostic{{Stage: stage, Code: code, Message: "failed to construct semantic projection"}}, nil)

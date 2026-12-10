@@ -141,7 +141,7 @@ func NewProductionRegistry(cfg ProductionRegistryConfig) (*Registry, error) {
 			Version:             adapterVersion,
 			SDKVersion:          sdkVersion,
 			BinaryPath:          cleanGoPath,
-			Operations:          []string{OperationDecodeLedgerMeta},
+			Operations:          []string{OperationDecodeLedgerMeta, OperationDecodeLedgerOperations},
 			SupportedAssertions: domain.AllAssertionKinds(),
 		},
 	}
@@ -187,7 +187,7 @@ func NewProductionRegistry(cfg ProductionRegistryConfig) (*Registry, error) {
 			BinaryPath:          cleanNodePath,
 			Args:                []string{cleanScriptPath},
 			ScriptRoot:          cleanScriptRoot,
-			Operations:          []string{OperationDecodeLedgerMeta},
+			Operations:          []string{OperationDecodeLedgerMeta, OperationDecodeLedgerOperations},
 			SupportedAssertions: domain.AllAssertionKinds(),
 		}
 	}
@@ -212,7 +212,7 @@ func NewProductionRegistry(cfg ProductionRegistryConfig) (*Registry, error) {
 			Version:             rustVer,
 			SDKVersion:          rustSDKVer,
 			BinaryPath:          cleanRustPath,
-			Operations:          []string{OperationDecodeLedgerMeta},
+			Operations:          []string{OperationDecodeLedgerMeta, OperationDecodeLedgerOperations},
 			SupportedAssertions: domain.AllAssertionKinds(),
 		}
 	}

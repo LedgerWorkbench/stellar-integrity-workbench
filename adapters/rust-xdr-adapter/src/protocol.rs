@@ -10,6 +10,7 @@ pub const ADAPTER_ID: &str = "rust-xdr";
 pub const ADAPTER_VERSION: &str = "0.1.0";
 pub const SDK_VERSION: &str = "30.0.0";
 pub const SUPPORTED_OPERATION: &str = "decode_ledger_meta";
+pub const SUPPORTED_OPERATION_OPS: &str = "decode_ledger_operations";
 pub const SUPPORTED_INPUT_FORMAT: &str = "LedgerCloseMeta";
 
 pub const MAX_REQUEST_BYTES: usize = 1024 * 1024;
@@ -250,7 +251,7 @@ fn validate_request_fields(req: &AdapterRequest) -> Result<(), AdapterError> {
             "not_attempted",
         ));
     }
-    if req.operation != SUPPORTED_OPERATION {
+    if req.operation != SUPPORTED_OPERATION && req.operation != SUPPORTED_OPERATION_OPS {
         return Err(AdapterError::new(
             EXIT_PROTOCOL_ERROR,
             "protocol",

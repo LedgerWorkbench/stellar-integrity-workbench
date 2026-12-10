@@ -13,7 +13,8 @@ const ProtocolVersion = "1"
 
 // Supported operations.
 const (
-	OperationDecodeLedgerMeta = "decode_ledger_meta"
+	OperationDecodeLedgerMeta       = "decode_ledger_meta"
+	OperationDecodeLedgerOperations = "decode_ledger_operations"
 )
 
 // Supported input formats.
@@ -148,9 +149,9 @@ func ValidateRequest(req *Request) error {
 	}
 
 	// Operation
-	if req.Operation != OperationDecodeLedgerMeta {
+	if req.Operation != OperationDecodeLedgerMeta && req.Operation != OperationDecodeLedgerOperations {
 		return &RequestValidationError{Field: "operation",
-			Message: fmt.Sprintf("unsupported operation %q (supported: %q)", req.Operation, OperationDecodeLedgerMeta)}
+			Message: fmt.Sprintf("unsupported operation %q (supported: %q, %q)", req.Operation, OperationDecodeLedgerMeta, OperationDecodeLedgerOperations)}
 	}
 
 	// Input path

@@ -1,4 +1,6 @@
 mod decoder;
+mod op_enums;
+mod op_projection;
 mod projection;
 mod protocol;
 
@@ -6,11 +8,12 @@ use std::io::Write;
 use std::time::Instant;
 
 use decoder::decode_ledger_close_meta;
+use op_projection::build_operation_projection;
 use projection::build_semantic_projection;
 use protocol::{
     build_error_result, build_success_result, load_and_verify_input, parse_and_validate_request,
     read_bounded_stdin, AdapterError, AdapterRequest, ADAPTER_ID, ADAPTER_VERSION, EXIT_OK,
-    EXIT_PROTOCOL_ERROR, EXIT_USAGE_ERROR, MAX_REQUEST_BYTES, SDK_VERSION,
+    EXIT_PROTOCOL_ERROR, EXIT_USAGE_ERROR, MAX_REQUEST_BYTES, SDK_VERSION, SUPPORTED_OPERATION_OPS,
 };
 
 fn elapsed_ms(start: Instant) -> u64 {
@@ -56,8 +59,14 @@ fn run() -> i32 {
         verified_sha = Some(sha_hex.clone());
 
         let lcm = decode_ledger_close_meta(&raw_xdr)?;
-        let proj = build_semantic_projection(&lcm)?;
-        let proj_val = serde_json::to_value(&proj).map_err(|e| {
+        let proj_val = if req.operation == SUPPORTED_OPERATION_OPS {
+            let proj = build_operation_projection(&lcm)?;
+            serde_json::to_value(&proj)
+        } else {
+            let proj = build_semantic_projection(&lcm)?;
+            serde_json::to_value(&proj)
+        }
+        .map_err(|e| {
             AdapterError::new(
                 EXIT_PROTOCOL_ERROR,
                 "projection",

@@ -1,45 +1,435 @@
 # Project Status: Stellar Integrity Workbench
 
 **Repository:** `LedgerWorkbench/stellar-integrity-workbench`
-**Main baseline:** `39cb8a36f45d53ee0ee7140e479a688a4ed7c0b2` (Phase 8 merged)
-**Phase 9 implementation branch:** `feat/phase9-operation-conformance`
-**Phase 9 implementation head:** `19b7a6375abdd401e9722f593f940b28b3c1a787`
-**ADR documentation branch:** `docs/adr-003-historical-operation-conformance`
+**Active Feature Branch:** `feat/phase9-operation-conformance`
+**Main Baseline (Phase 8 + PR #2 ADR-003 Merged):** `819f596b5af23253417b931457ae2efd18e2c165`
+**Phase 6 Baseline (`feat/core-engine-foundation`):** `620d8f3c0a627f693060d97a523cc27575ef5c6a` (unchanged)
+**Phase 7 Baseline (`feat/js-adapter-conformance`):** `41d59c8d497de65ef502a98fd34c2d4c65c9c628` (unchanged)
+**Phase 8 Baseline (`feat/phase8-rust-xdr-conformance`):** merged to `main` at `39cb8a36f45d53ee0ee7140e479a688a4ed7c0b2`
 
-## 1. Completed phases
+## 1. Completed Phases and Implementation Units
 
-- **Phase 6 — Core Engine Foundation:** Go core, corpus manifest, root-confined local storage, adapter protocol, evidence bundles, reporting, worker CLI, and CI.
-- **Phase 7 — JavaScript SDK integration:** Independent JS XDR adapter, shared projection v1, comparison workflow, and authentic Pubnet ledger 65695102 two-way verification.
-- **Phase 8 — Rust adapter and multi-way conformance:** Independent Rust XDR adapter, three-adapter registry, comparison report v2, multi-way comparison, and authentic Pubnet ledger 65695102 three-way parity. Merged to `main` at `39cb8a36`.
-- **Phase 9 — Operation-level conformance:** Units 0–8 are complete on `feat/phase9-operation-conformance`. The work adds bounded `ops-1` projections in Go, JavaScript, and Rust; canonical enum mappings; multi-way operation comparison; worker integration; historical fixture verification; acceptance tests; CI and documentation updates.
+### Phase 6: Core Engine Foundation (`feat/core-engine-foundation`, `620d8f3`)
+- Corpus manifest schema (`1.0.0`), root-confined `localfile.Store`, Adapter Process Protocol v1, `go-ingest-adapter` (`github.com/stellar/go-stellar-sdk v0.9.0`), typed assertion engine, immutable `O_EXCL` `0400` evidence bundles, JSON/Markdown reporting, pre-persistence `reportsafety`, `workbench-worker` CLI, and GitHub Actions CI.
 
-## 2. Phase 9 completion evidence
+### Phase 7: Independent JavaScript SDK Integration (`feat/js-adapter-conformance`, `41d59c8`)
+- ADR-001, shared `LedgerSemanticProjection` v1 contract and canonical SHA-256 hashing, `adapters/js-xdr-adapter` (`@stellar/stellar-sdk@17.4.0` on Node.js `24.21.0`), `ProcessRunner` fixed-arg execution, two-way `comparison-report.schema.json` (`1.0.0`), `workbench-worker compare`, and authentic Pubnet ledger `65695102` two-way verification.
 
-- **Unit 7:** Formal closure recorded in commits `9104f9617fec6e42ade73057f02fc9e291906c10` and `e16e70fae162d3a5654a5d9969a9a87242fcfb80`. Authentic Pubnet ledger 50496895 was verified as a complete-LCM TransactionMetaV3 fixture; three-adapter parity reported 259 field comparisons and zero discrepancies. Testnet fixtures verified operation types 25 and 26.
-- **Unit 8 CI branch trigger:** `7151d62`.
-- **Unit 8 documentation/status reconciliation:** `19b7a6375abdd401e9722f593f940b28b3c1a787`.
-- **Clean-clone verification (reported for Unit 8):** JavaScript 11/11 tests; Rust 9/9 checks/tests; Go 13/13 packages, including race tests; formatting, vet, build, and module verification passed. Raw historical XDR fixtures are intentionally external to Git; the environment-dependent historical test skips when no fixture path is supplied.
-- **GitHub Actions on Unit 8 head:** Core Engine CI push run [48664598556](https://github.com/LedgerWorkbench/stellar-integrity-workbench/actions/runs/48664598556) and pull-request run [48664611982](https://github.com/LedgerWorkbench/stellar-integrity-workbench/actions/runs/48664611982) both completed successfully.
+### Phase 8: Independent Rust XDR Adapter & Multi-Way Conformance (`feat/phase8-rust-xdr-conformance`)
+- **Unit 0 (`e9bd064`):** Accepted ADR-002 ([`docs/architecture/adr-002-rust-xdr-conformance.md`](docs/architecture/adr-002-rust-xdr-conformance.md)).
+- **Unit 1 (`71c3a83`):** Verified stable `rustc 1.97.1` / `cargo 1.97.1` compatibility with `stellar-xdr = "=30.0.0"` (`rust-version = "1.87.0"`), explicit `Limits`, trailing-byte rejection, and committed `Cargo.lock`.
+- **Units 2–4 (`0556352`, `84e059c`, `a4925ae`):** Independent Rust XDR adapter (`adapters/rust-xdr-adapter`) implementing Protocol v1, `LedgerCloseMeta` V0/V1/V2 decoding (`Limits { depth: 500, len }`), and `LedgerSemanticProjection` v1.
+- **Unit 5 (`91e36a0`):** Registered `rust-xdr` in `internal/adapter.NewProductionRegistry` with `ProcessRunner` integration tests.
+- **Units 6–7 (`06f9905`, `e870bfc`):** Added `schemas/comparison-report-v2.schema.json` (`2.0.0`), adapter-neutral `CompareProjectionsMulti` (2–8 allowlisted adapters, disagreement groups), `WriteComparisonReportV2`, and `schema_version`-dispatched `VerifyComparisonReport` (`1.0.0` & `2.0.0`).
+- **Unit 8 (`007cf81`):** Updated `workbench-worker compare` to default to all registered adapters (`go-ingest,js-xdr,rust-xdr`) with optional `--adapters` selection and 3-way synthetic V0/V1/V2, discrepancy, partial-failure, and `NODE_OPTIONS` tests.
+- **Unit 9 (`fd2d115`):** Verified three-way parity on authentic Pubnet ledger `65695102`.
+- **Unit 10 (`0c6c59c`, docs):** Updated `.github/workflows/core-ci.yml` with pinned `dtolnay/rust-toolchain` (`1.97.1`), updated documentation, and ran clean-clone verification.
 
-These records establish completed implementation units and reported verification. They do not establish that Phase 9 has been merged into `main` or released.
+## 2. Relevant Phase 8 Commit SHAs
 
-## 3. Owner-approved scope qualifications and remaining limitations
+| Commit | Summary |
+|---|---|
+| `e9bd064` | `docs(phase8): accept ADR-002 for Rust XDR adapter and multi-way conformance` |
+| `71c3a83` | `build(rust-adapter): validate Rust 1.97.1 toolchain and pin stellar-xdr 30.0.0` |
+| `0556352` | `feat(rust-adapter): implement protocol v1` |
+| `84e059c` | `feat(rust-adapter): decode LedgerCloseMeta V0/V1/V2 and emit projection v1` |
+| `a4925ae` | `fix(rust-adapter): omit non-schema level field from diagnostics` |
+| `91e36a0` | `feat(adapter): register rust-xdr in production registry` |
+| `06f9905` | `feat(schemas): add comparison-report v2.0.0 schema` |
+| `e870bfc` | `feat(evidence): implement multi-way comparison and v1/v2 verifier` |
+| `007cf81` | `feat(worker): integrate rust-xdr and multi-way comparison` |
+| `fd2d115` | `test(conformance): verify three-way ledger 65695102 parity` |
+| `0c6c59c` | `ci: verify Rust XDR adapter and three-way conformance` |
+| `7dbdf3b` | `test(adapter): use 30s timeout for Node.js cold start under race detector` |
 
-- Authentic complete-`LedgerCloseMeta` TransactionMetaV0/V1 coverage is waived based on the historical Stellar Core emission boundary; synthetic V0/V1 tests remain.
-- Per-transaction V0/V1 metadata testing is deferred to a possible future phase.
-- Operation types 25 and 26 were verified using Testnet fixtures because BigQuery billing access was unavailable.
-- Raw historical XDR captures remain external to Git; provenance, integrity, and verification records are documented in the validation inventory.
-- SCP checkpoint-chain verification deviations are documented in the Unit 7 evidence record.
-- `ProcessRunner` provides bounded subprocess execution, not an OS-level memory sandbox.
-- Node.js 20 deprecation annotations in pinned GitHub Actions are non-failing maintenance items.
-- The project-wide documentation audit remains deferred until implementation integration, as previously agreed.
+### Add this verification record
 
-## 4. Open pull requests and governance
+**Current-head GitHub Actions verification**
 
-- **PR #2 — ADR-003:** [Open](https://github.com/LedgerWorkbench/stellar-integrity-workbench/pull/2), documentation branch `docs/adr-003-historical-operation-conformance` → `main`. This PR contains the ADR and this status record.
-- **PR #4 — Phase 9 implementation:** [Open](https://github.com/LedgerWorkbench/stellar-integrity-workbench/pull/4), branch `feat/phase9-operation-conformance` → `main`.
-- Both PRs were verified open and unmerged on 2026-12-10. Neither is authorized to merge automatically. The repository owner retains each merge decision.
+- Workflow: Core Engine CI, run #12.
+- Commit: `7dbdf3bdb0bbd9c826652942cd3bc5cc242eaf2c`.
+- Runner: Ubuntu 24.04.
+- Result: SUCCESS.
+- JavaScript adapter checks and tests: passed.
+- Rust formatting, checks, tests and release build: passed.
+- Go module verification, formatting, vet and build: passed.
+- Go unit and integration tests: passed.
+- `go test -race ./... -count=1`: passed.
+- All 13 verification steps completed successfully.
 
-## 5. Exact next task
+The earlier manual clean-clone attempt's original logs are unavailable. The successful current-head GitHub Actions run provides fresh-checkout verification after the timeout adjustment.
 
-Complete owner governance review of the reconciled PR #2. If approved, merge PR #2 only with explicit owner authorization. Then reconcile PR #4 against the resulting `main`, rerun and verify its required CI, and present it for a separate merge decision. After implementation integration and owner authorization, perform the final project-wide documentation audit.
+### Phase 8 closure status
+
+Phase 8 implementation and current-head CI verification are complete. The remaining task is governance review and merge approval. Phase 9 must not begin implementation until its architecture decision, ADR-003, has been reviewed and accepted.
+
+## 3. Verification Results
+
+- **Local Unit 8/9 & Rust checks:**
+  - `adapters/rust-xdr-adapter`: `cargo fmt --check`, `cargo check --locked`, `cargo test --locked` (`5/5` passed), `cargo build --release --locked` passed.
+  - `go test ./internal/adapter/... -count=1`: passed.
+  - `go test ./internal/evidence/... -count=1`: passed.
+  - `go test ./cmd/workbench-worker/... -count=1`: passed (`78.030s`).
+- **Clean-clone verification & GitHub Actions CI:** Executed in Unit 10 below.
+
+## 4. Authentic Sample Verification Status (Pubnet Ledger 65695102)
+
+- **Status:** **VERIFIED (`match`, exit code `0`, `0` discrepancies)**
+- **Input Integrity:** `1,653,776` bytes; SHA-256 `0316872e732b0e341f69f92af0c589a1432309b6c4ef19860ee16423f738e9a3` (exact match).
+- **Three-Way Comparison (`workbench-worker compare`, `cmp_28486388ead51cf5422aa0d364a0e9a7`, `schema_version: "2.0.0"`):**
+  - `go-ingest` (`v0.9.0`, `run_cd0f21a54686f6c16f8dac38321d57a5`): `completed`, `pass`, `projection_sha256`: `6bda26f190b207f033a7023de7b79c9b36f4a0e8d21dd6c9ce93c85b33b5cc5c`.
+  - `js-xdr` (`17.4.0`, `run_6f12a890e1ecc0fddf40a1c933686e1f`): `completed`, `pass`, `projection_sha256`: `6bda26f190b207f033a7023de7b79c9b36f4a0e8d21dd6c9ce93c85b33b5cc5c`.
+  - `rust-xdr` (`30.0.0`, `run_6f2d03a688e646b68e376a954f69eada`): `completed`, `pass`, `projection_sha256`: `6bda26f190b207f033a7023de7b79c9b36f4a0e8d21dd6c9ce93c85b33b5cc5c`.
+  - `233` exact field comparisons (`12` header/ledger/tx summary fields + `221` ordered transaction hashes, `hashes_truncated: false`), `0` discrepancies.
+
+## 5. Remaining Limitations
+
+- Local-only execution; remote manifest/input fetching, remote object storage, and digital signatures are not implemented.
+- Cross-SDK comparison covers `LedgerSemanticProjection` v1 fields only; non-projected raw XDR fields are outside v1 scope.
+- `ProcessRunner` provides bounded subprocess isolation, not full OS container, memory cgroup, or network-namespace isolation.
+- Pattern-based sensitive-content detection in `internal/reportsafety` is defense in depth, not exhaustive secret detection.
+- No independent security audit has been performed.
+
+## 6. Phase 9 Progress & Exact Next Implementation Task
+
+- **Phase 9 Unit 0 (`b98cd71`):** ADR-003 acceptance confirmed on PR #2 (`docs/adr-003-historical-operation-conformance`, `69114e8` / `7496f13`, `Core Engine CI` run `46989282228` `success`); `feat/phase9-operation-conformance` established from verified `main` baseline `39cb8a36f45d53ee0ee7140e479a688a4ed7c0b2`.
+- **Phase 9 Unit 1 (`cc7bb1d`):** Added `tools/inspect-ledger-features` (`main_test.go`) and `docs/validation/historical-fixture-inventory.md`; verified 9 Pubnet ledgers (`29000000`..`65695102`) across all 3 pinned SDKs with `go test ./tools/inspect-ledger-features/...` passing.
+  - **Carried Unit 1 Evidence Gaps:** (a) All nine inspected `aws-public-blockchain` `v1.1` ledgers (`29000000`..`65695102`) carry `TransactionMetaV4`; historical `TransactionMetaV0`/`V1`/`V3` are absent from those normalized captures. (b) Operation types 25 (`EXTEND_FOOTPRINT_TTL`) and 26 (`RESTORE_FOOTPRINT`) remain unverified in authentic Pubnet XDR fixtures. The Stellar Horizon documentation examples are illustrative only; the candidate transaction hash shown there returned HTTP 404 from the user's direct Pubnet lookup.
+- **Phase 9 Unit 2 (Completed):**
+  - Defined `OperationSemanticProjection` (`ops-1`) contract, exhaustive canonical enum mappings (`OperationType` 0..26, `OperationResultCode` -6..0, `OperationResultTr` 0..26, `TransactionResultCode` -18..1), and fee-bump invariants in [`internal/adapter/op_enums.go`](internal/adapter/op_enums.go) and [`internal/adapter/op_projection.go`](internal/adapter/op_projection.go).
+  - Added strict JSON Schema [`schemas/operation-semantic-projection.schema.json`](schemas/operation-semantic-projection.schema.json) (embedded in [`schemas/schemas.go`](schemas/schemas.go)), extended [`schemas/adapter-request.schema.json`](schemas/adapter-request.schema.json) and [`internal/adapter/protocol.go`](internal/adapter/protocol.go) to accept `decode_ledger_operations` (preserving `schema_version: "1"` and `decode_ledger_meta`), and documented [`docs/architecture/operation-projection-ops1.md`](docs/architecture/operation-projection-ops1.md).
+  - **Empirical Resource Budget Results (`internal/evidence/op_budget_test.go`, schema-validated via `DecodeAndValidateComparisonReportV2`):** Full-leaf comparison across all `ops-1` fields (`projection_version`, `xdr_type`, `outer_variant`, `ledger`, `tx_set_summary`, all `27` `op_type_counts`, all `6` `tx_processing[i]` fields, and all `op_result_codes[j]`) showed that `32` txs / `256` ops under 8-way worst-case mismatch (`450` diffs) reached `1,074,646` B (`> 1 MiB`). Calibrated final ceilings to `MaxProjectedOperationTxs = 32`, `MaxProjectedOperationsTotal = 200`, and `MaxOperationProjectionBytes = 24576` (`24 KiB`, enforced in `ParseOperationSemanticProjection`, `ValidateOperationSemanticProjection`, and `CanonicalOperationProjectionJSON`), yielding `121,898` B (3-way match), `221,796` B (8-way match), and `897,938` B (8-way worst-case mismatch, `32` txs, `192` ops, `386` diffs) / `804,342` B (`20` txs, `200` ops, `334` diffs) — all passing `comparison-report-v2.schema.json` within `1,048,576` B (`1 MiB`). (Note: `buildFaithfulOpsComparisonReportV2` models the `ComparisonReportV2` contract; production `ops-1` comparison integration belongs to Unit 6.)
+- **Phase 9 Unit 3 (`dd44ed3`, `68c65a9` + final boundary fix):**
+  - Implemented `decode_ledger_operations` (`ops-1`) in `go-ingest` ([`internal/adapter/goingest/op_projection.go`](internal/adapter/goingest/op_projection.go), [`internal/adapter/goingest/errors.go`](internal/adapter/goingest/errors.go), [`cmd/go-ingest-adapter/main.go`](cmd/go-ingest-adapter/main.go), [`internal/adapter/registry.go`](internal/adapter/registry.go)), reusing Unit 2 canonical enum mappings, fee-bump `InnerResultPair` rules, independent `op_meta_count` across `TransactionMeta` `V0`–`V4`, `tx_processing` application-order preservation, and `ErrProjectionLimitExceeded` (`projection_limit_exceeded` without silent truncation).
+  - **Resource-boundary corrections:** Replaced `collectGeneralizedEnvelopes` slice allocation with zero-allocation `countTxSetEnvelopesBounded` and `forEachTxSetEnvelope` traversal; bounded `buildTxProcessingEntries` via `txProcessingLen` before allocating `entries` (removing intermediate `items` slice); replaced mutable global hook with `opProjectionObserver` parameter in `buildOperationProjectionWithObserver`.
+  - Added Unit 3 tests in [`internal/adapter/goingest/op_projection_test.go`](internal/adapter/goingest/op_projection_test.go), [`internal/adapter/goingest/op_boundary_test.go`](internal/adapter/goingest/op_boundary_test.go) (V0/V1/V2 `32` accepted / `33` rejected before `TxSet` summary traversal and `TxProcessing` projection), and [`cmd/go-ingest-adapter/op_main_test.go`](cmd/go-ingest-adapter/op_main_test.go); `gofmt`, `go vet ./...`, `go test -v ./internal/adapter/goingest/... ./cmd/go-ingest-adapter/... -count=1`, and `go test -race ./... -count=1` all passed.
+  - **Known Limitations:** `rust-xdr` still supports `decode_ledger_meta` only (Unit 5); `ops-1` multi-way comparison belongs to Unit 6.
+- **Phase 9 Unit 4 (`3775615` + resource-boundary correction `0752089` — independently reviewed and accepted):**
+  - Implemented `decode_ledger_operations` (`ops-1`) in `js-xdr` ([`adapters/js-xdr-adapter/src/op_enums.js`](adapters/js-xdr-adapter/src/op_enums.js), [`adapters/js-xdr-adapter/src/op_projection.js`](adapters/js-xdr-adapter/src/op_projection.js), [`adapters/js-xdr-adapter/src/protocol.js`](adapters/js-xdr-adapter/src/protocol.js), [`adapters/js-xdr-adapter/src/index.js`](adapters/js-xdr-adapter/src/index.js), [`adapters/js-xdr-adapter/README.md`](adapters/js-xdr-adapter/README.md)) and added `OperationDecodeLedgerOperations` to `AdapterIDJSXDR` in [`internal/adapter/registry.go`](internal/adapter/registry.go), preserving `decode_ledger_meta` and Protocol v1 unchanged.
+  - **Resource-boundary correction (`0752089`):** Refactored `buildTxProcessingEntries` in [`adapters/js-xdr-adapter/src/op_projection.js`](adapters/js-xdr-adapter/src/op_projection.js) into a bounded two-pass process (`inspectTxProcessingItem` preflight followed by `projectInspectedTxProcessingItem`) so cumulative `op_result_codes` exceeding `MaxProjectedOperationsTotal` (`200`) are rejected with `projection_limit_exceeded` before mapping operation-result codes or constructing projected result arrays (covering ordinary `txSuccess`/`txFailed`, fee-bump `txFEE_BUMP_INNER_SUCCESS`/`txFEE_BUMP_INNER_FAILED`, and non-op-result codes).
+  - Added Unit 4 JS tests ([`adapters/js-xdr-adapter/test/op_projection.test.js`](adapters/js-xdr-adapter/test/op_projection.test.js)) covering all 27 `OperationType`s, 7 `OperationResultCode`s, 27 `OperationResultTr` arms, 20 `TransactionResultCode`s, `LedgerCloseMeta` V0/V1/V2, `TransactionMeta` V0–V4, fee-bump invariants, and early preflight rejection for `32`/`33`-tx, `200`/`201`-op, and `24576`-byte bounds; added Go/JS cross-implementation `ops-1` conformance tests ([`internal/adapter/goingest/op_js_conformance_test.go`](internal/adapter/goingest/op_js_conformance_test.go)) verifying byte-for-byte identical canonical JSON between `go-ingest` and `js-xdr`.
+  - **Verification:** `npm ci && npm run check && npm test` (`11/11` passed), `go test ./internal/adapter/goingest/... -count=1` (passed), `go test ./... -count=1` (all packages passed), `go vet ./...` (passed), and `git diff --check` (passed).
+  - **Remaining Limitations:** `ops-1` multi-way comparison belongs to Unit 6; Unit 1 historical fixture gaps remain unresolved for Unit 7.
+- **Phase 9 Unit 5 (`632a80513e2d43ca29837cbda2bbba8ae6cec8c9`, unsigned — independently reviewed and accepted):**
+  - Implemented `decode_ledger_operations` (`ops-1`) in `rust-xdr` ([`adapters/rust-xdr-adapter/src/op_enums.rs`](adapters/rust-xdr-adapter/src/op_enums.rs), [`adapters/rust-xdr-adapter/src/op_projection.rs`](adapters/rust-xdr-adapter/src/op_projection.rs), [`adapters/rust-xdr-adapter/src/protocol.rs`](adapters/rust-xdr-adapter/src/protocol.rs), [`adapters/rust-xdr-adapter/src/main.rs`](adapters/rust-xdr-adapter/src/main.rs), [`adapters/rust-xdr-adapter/README.md`](adapters/rust-xdr-adapter/README.md)) and added `OperationDecodeLedgerOperations` to `AdapterIDRustXDR` in [`internal/adapter/registry.go`](internal/adapter/registry.go), preserving `decode_ledger_meta` and Protocol v1 unchanged.
+  - Enforced Unit 2 resource boundaries without silent truncation (`MaxProjectedOperationTxs = 32`, `MaxProjectedOperationsTotal = 200`, `MaxOperationProjectionBytes = 24576`), including zero-allocation bounded `tx_set` envelope counting before summary traversal, `tx_processing` length check before allocation, bounded two-pass `op_result_codes` preflight before result mapping/allocation, and `24 KiB` serialized size enforcement.
+  - Added Rust unit tests in [`adapters/rust-xdr-adapter/src/op_projection.rs`](adapters/rust-xdr-adapter/src/op_projection.rs) and Go/Rust cross-implementation `ops-1` conformance tests in [`internal/adapter/goingest/op_rust_conformance_test.go`](internal/adapter/goingest/op_rust_conformance_test.go) verifying byte-for-byte identical canonical JSON between `go-ingest` and `rust-xdr` across `V0`, `V1`, and `V2` fixtures.
+  - **Locally Reported Verification Results (not GitHub Actions CI):**
+    - `cargo fmt --check`: passed.
+    - `cargo check --locked`: passed (`0` warnings).
+    - `cargo test --locked`: passed (`9/9` passed).
+    - `cargo build --release --locked`: passed.
+    - `go test -v ./internal/adapter/goingest -run TestGoAndRustXDROperationProjectionConformance -count=1`: passed (`3/3` subtests passed).
+    - `go test ./internal/adapter/... -count=1`: passed.
+    - `go test ./... -count=1`: passed across all Go packages.
+    - `go vet ./...`: passed.
+    - `git diff --check`: passed.
+  - **CI Status:** No GitHub Actions push run or status checks were observed for commit `632a80513e2d43ca29837cbda2bbba8ae6cec8c9`.
+  - **Remaining Limitations:** `ops-1` multi-way comparison belongs to Unit 6; carried Unit 1 historical fixture gaps (`TransactionMetaV0`/`V1`/`V3` absent in inspected `aws-public-blockchain` `v1.1` archive ledgers; `EXTEND_FOOTPRINT_TTL` and `RESTORE_FOOTPRINT` not yet observed in Pubnet samples) remain unresolved Phase 9 Unit 7 work.
+- **Phase 9 Unit 6 (`21dae59daf0c80a23ccad0a9096c8a0378ae9314`, `e7fe3580fa98dc29cb71dc7150cd4c62a9d241ff`, final correction `bd89997eab2427761ed0a00ab4e4ec60fd580296` — independently reviewed and accepted on 2026-12-03):**
+  - Implemented typed multi-way `ops-1` comparison (`CompareOperationProjectionsMulti`, `AdapterOperationProjectionInput`) in [`internal/evidence/op_compare_v2.go`](internal/evidence/op_compare_v2.go), comparing every `OperationSemanticProjection` field (`projection_version`, `xdr_type`, `outer_variant`, `ledger`, `tx_set_summary`, sorted `op_type_counts` keys, ordered `tx_processing` entries, and ordered `op_result_codes`) without sorting or type coercion, preserving `schema_version: "2.0.0"`, `ComparisonReportV2` strict schema validation, 2–8 adapter bounds, and `1 MiB` report ceiling.
+  - **Independent review corrections:** Added machine-readable `comparison_context` (`operation`, `projection_version`) to [`schemas/comparison-report-v2.schema.json`](schemas/comparison-report-v2.schema.json) and [`internal/evidence/compare_v2.go`](internal/evidence/compare_v2.go) (`ComparisonContext`, `validateComparisonContext`, Markdown rendering), enforced non-nil `ComparisonContext` in `WriteComparisonReportV2` while preserving `DecodeAndValidateComparisonReportV2` compatibility for historical `v2.0.0` reports without `comparison_context`, and populated `ComparisonContext` from trusted `cfg.Operation` in [`cmd/workbench-worker/worker.go`](cmd/workbench-worker/worker.go) across match, mismatch, inconclusive, partial-failure, and failed comparisons.
+  - Added `OperationProjectionFromShared` in [`internal/assertion/engine.go`](internal/assertion/engine.go) and `BuildInput.Operation` dispatch in [`internal/evidence/bundle.go`](internal/evidence/bundle.go) so `ops-1` run bundles are strictly validated and verified.
+  - Integrated `--operation` (`decode_ledger_meta` default, `decode_ledger_operations` explicit) into `run` and `compare` in [`cmd/workbench-worker/main.go`](cmd/workbench-worker/main.go) and [`cmd/workbench-worker/worker.go`](cmd/workbench-worker/worker.go), preserving v1 default behavior and disallowing silent fallback.
+  - Added multi-way `ops-1` and `comparison_context` schema/validation tests in [`internal/evidence/op_compare_v2_test.go`](internal/evidence/op_compare_v2_test.go) and 3-way Go/JS/Rust conformance & worker integration tests across `V0`, `V1`, and `V2` (plus `decode_ledger_meta` regression and partial-failure context retention) in [`cmd/workbench-worker/op_compare_test.go`](cmd/workbench-worker/op_compare_test.go).
+  - **Locally Reported Verification Results (not GitHub Actions CI):**
+    - `cd adapters/js-xdr-adapter && npm run check && npm test`: passed (`11/11`).
+    - `cd adapters/rust-xdr-adapter && cargo fmt --check && cargo check --locked && cargo test --locked`: passed (`9/9`).
+    - `go test -race ./... -count=1`: passed across all Go packages (`cmd/go-ingest-adapter`, `cmd/workbench-worker`, `internal/adapter`, `internal/adapter/goingest`, `internal/assertion`, `internal/corpus`, `internal/domain`, `internal/evidence`, `internal/reporting`, `internal/reportsafety`, `internal/source/localfile`, `tools/extract-ledger-meta`, `tools/inspect-ledger-features`).
+    - `go vet ./...` and `git diff --check`: passed.
+  - **Independent Review:** Accepted on 2026-12-03 after live source and commit review at branch HEAD `bd89997eab2427761ed0a00ab4e4ec60fd580296`. Review confirmed trusted `comparison_context` propagation, non-nil context enforcement on writes, legacy report compatibility, strict schema validation, worker handling for all comparison outcomes, and operation/version pairing. No implementation blocker was found.
+  - **Locally Reported Verification Results (not independently rerun by the reviewer):** JS `npm run check && npm test` (11/11); Rust `cargo fmt --check`, `cargo check --locked`, `cargo test --locked` (9/9); Go `go test -race ./... -count=1`; `go vet ./...`; `git diff --check`.
+  - **CI Status:** No GitHub Actions push run or status checks were observed for Unit 6 commits on this branch. Do not treat local results as CI evidence.
+  - **Remaining Limitations:** Historical three-way `ops-1` parity and authentic fixture gaps remain Unit 7 work. Stellar Horizon documentation illustrates operation types 25 (`EXTEND_FOOTPRINT_TTL`) and 26 (`RESTORE_FOOTPRINT`) but does not prove an on-chain occurrence; the candidate hash in those examples returned HTTP 404 from the user's direct Pubnet Horizon lookup. The nine inspected AWS normalized archive captures still do not provide `TransactionMetaV0`, `V1`, or `V3` samples.
+
+
+### Unit 7 retrieval research note (2026-12-03)
+- **Additional archive research:** Stellar Core history archives store transaction sets separately from ledger metadata, under `transactions/` checkpoint streams; each stream contains framed XDR objects rather than one standalone transaction XDR file. This is a distinct source from the normalized AWS `v1.1/stellar/ledgers/pubnet` `LedgerCloseMeta` captures. Stellar's official analytics dataset also exposes `history_transactions`, `history_operations`, and `history_ledgers` in BigQuery and can be queried by transaction hash, but external users pay their own BigQuery query costs. References: Stellar Core archive layout (`https://github.com/stellar/stellar-core/blob/master/docs/integration.md`); SDF analytics dataset announcement (`https://stellar.org/blog/developers/try-our-new-analytics-dataset`); Stellar XDR history stream framing overview (`https://stellar.stackexchange.com/questions/576/how-can-i-unpack-stellars-xdr-history-files`).
+- **Current retrieval lead:** First query a historical transaction index by exact hash to establish whether the candidate is a real Pubnet transaction and, if so, its ledger sequence. Only then retrieve the checkpoint transaction/result streams and complete ledger-close metadata. No candidate hash, transaction occurrence, or fixture is accepted without a matching indexed record and direct XDR verification.
+
+- **Correction after user Horizon test:** `curl -fsS https://horizon.stellar.org/transactions/1768d762bedf3129a00ec095d1aaed4c378dc3f55250758ed5008992b303303b` returned HTTP 404 (`curl: (22) ... 404`). Reclassified the Stellar docs' operation 25/26 payloads as illustrative examples only, not occurrence evidence. The sample operation ID is inconsistent with its displayed timestamp under Horizon's TOID layout; paging tokens are opaque and must not be used as a ledger locator. The candidate hash/token must not be used as a historical fixture locator.
+
+- Stellar's official RPC/data-lake integration extends historical access for `getLedgers`, not `getTransaction`. The historical `getLedgers` response includes `metadataXdr`, a base64-encoded complete `LedgerCloseMeta`; other RPC endpoints, including `getTransaction`, remain subject to the node's local history-retention window. Sources: Stellar Development Foundation, “RPC: now with infinite scroll” (`https://stellar.org/blog/developers/rpc-now-with-infinite-scroll`); Stellar RPC `getLedgers` API documentation (`https://docs.infura.io/reference/stellar/json-rpc-methods/getledgers/`); `getTransaction` API documentation (`https://docs.infura.io/reference/stellar/json-rpc-methods/gettransaction/`).
+ - The Stellar docs' operation examples display candidate hash `1768d762bedf3129a00ec095d1aaed4c378dc3f55250758ed5008992b303303b` and timestamp `2024-02-22T10:50:50Z`, but do not establish that this is a real Pubnet transaction. The user's direct Horizon lookup returned HTTP 404. The shared sample operation paging token `1109896858714113` decodes to high-32-bit ledger sequence `258418`, inconsistent with the displayed 2024 timestamp; Horizon documents paging tokens as opaque, so this is only an internal-consistency warning, not a valid locator. Do not use the candidate hash or token as fixture provenance.
+- **Next retrieval sequence:** obtain the transaction's ledger sequence from a working Horizon transaction lookup or an indexed transaction-history source; retrieve that ledger's complete `LedgerCloseMeta` from a historical data-lake-backed `getLedgers` endpoint or the corresponding AWS `LedgerCloseMetaBatch`; verify the XDR hash and operation arms directly; then run all three pinned adapters in `decode_ledger_operations` and compare full canonical `ops-1` output. `getTransaction` must not be assumed to have historical data-lake access.
+- No XDR fixture, SDK decode, or historical `ops-1` parity is claimed by this research note.
+- **Phase 9 Corrective Unit — Envelope Summary vs. `tx_processing` Limit Separation (independently reviewed and accepted on 2026-12-03; implementation commit `0c56af681c440e6d0902c96962f42555222f9637`):**
+  - **Defect & Correction:** Removed the erroneous `MaxProjectedOperationTxs` (`32`) cap from transaction-set envelope counting across Go ([`internal/adapter/goingest/op_projection.go`](internal/adapter/goingest/op_projection.go)), JavaScript ([`adapters/js-xdr-adapter/src/op_projection.js`](adapters/js-xdr-adapter/src/op_projection.js)), and Rust ([`adapters/rust-xdr-adapter/src/op_projection.rs`](adapters/rust-xdr-adapter/src/op_projection.rs)), using overflow-checked `uint32` counting without intermediate envelope allocation while preserving the independent `32`-entry `tx_processing` limit, `200`-op limit, and `24 KiB` serialized projection limit. Clarified this separation in [`docs/architecture/operation-projection-ops1.md`](docs/architecture/operation-projection-ops1.md) and added `> 32` (`40`) envelope boundary tests in [`internal/adapter/goingest/op_boundary_test.go`](internal/adapter/goingest/op_boundary_test.go), [`adapters/js-xdr-adapter/test/op_projection.test.js`](adapters/js-xdr-adapter/test/op_projection.test.js), and [`adapters/rust-xdr-adapter/src/op_projection.rs`](adapters/rust-xdr-adapter/src/op_projection.rs).
+  - **Historical Ledger 50489368 Findings (`/tmp/stellar-ledger-50489368.metadata.xdr`, `1,537,368` B, SHA-256 `d6b969e4c115c06e5c9255fb64765611057c72ba06d9a7434a1fa983128778a1`):** `LedgerCloseMetaV1` (`protocol_version: 20`) contains `453` envelopes in `tx_set` and `453` entries in `tx_processing`. `go-ingest` `decode_ledger_meta` succeeded (`exit=0`, `transactions.total: 453`). Under `decode_ledger_operations`, all three adapters (`go-ingest`, `js-xdr`, `rust-xdr`) passed `tx_set_summary` counting without failing on envelope count and rejected at `tx_processing` with `projection_limit_exceeded` (`453 > 32`); because no `ops-1` projection is emitted, three-way `ops-1` canonical comparison is not applicable to ledger `50489368`.
+  - **Locally Reported Verification Results (not GitHub Actions CI):**
+    - `cd adapters/js-xdr-adapter && npm ci && npm run check && npm test`: passed (`11/11`).
+    - `cd adapters/rust-xdr-adapter && cargo fmt --check && cargo check --locked && cargo test --locked && cargo build --release --locked`: passed (`9/9`).
+    - `go test ./internal/adapter/goingest/... -count=1`: passed (`10.029s`).
+    - `go test ./... -count=1`: passed across all Go packages.
+    - `go test -race ./... -count=1`: all packages passed except `TestWorker_CompareSecurityCannotOverrideNodeOrEnv` timed out at `20.04s` (`signal: killed`); isolated `go test -race ./cmd/workbench-worker -count=1` subsequently passed (`212.430s`).
+    - `go vet ./...` and `git diff --check`: passed (`gofmt -l .` clean on all modified files; pre-existing `tools/inspect-ledger-features/main.go` untouched).
+  - **CI Status:** No GitHub Actions push run or status checks were observed for this corrective commit.
+- **Independent Review (2026-12-03):** Accepted after inspecting the live branch commit, all three adapter implementations, boundary tests, and the revised contract. Confirmed the 32-entry cap is applied to `tx_processing` only; complete V0/V1/V2 transaction-set envelope counting uses allocation-free traversal and checked uint32 conversion; the 200-operation-result and 24 KiB serialized projection limits remain in place. The 40-envelope/32-processing tests cover V0/V1/V2 in Go, JavaScript, and Rust. No implementation blocker was found in this corrective change.
+  - **Verification qualification:** Test commands and results below are locally reported by the implementation agent, not independently rerun in this review. `go test ./... -count=1`, Go vet, formatting, diff check, JS checks/tests (11/11), and Rust fmt/check/tests (9/9)/release build were reported passing. The full `go test -race ./... -count=1` did **not** pass cleanly: `TestWorker_CompareSecurityCannotOverrideNodeOrEnv` timed out at 20.04s; the isolated worker race package subsequently passed (212.430s). Treat the full race-suite timeout as unresolved verification debt, not a pass.
+  - **GitHub verification:** Remote branch head confirmed at `0c56af681c440e6d0902c96962f42555222f9637`; commit is unsigned. GitHub Actions returned zero workflow runs and commit status returned zero checks (`state: pending`). No CI pass is claimed.
+  - **Historical fixture:** Ledger `50489368` confirms the corrected envelope-summary path for 453 envelopes, but also has 453 `tx_processing` entries and is correctly rejected by the 32-entry projection limit. It is not a valid `ops-1` parity fixture.
+- **Unit 6 handoff (superseded by Unit 7 progress below):** Proceeded to Phase 9 Unit 7 historical XDR retrieval and three-adapter `ops-1` parity verification.
+
+### Unit 7 Hubble retrieval lead (2026-12-03)
+- **New primary discovery path:** Stellar Development Foundation's Hubble BigQuery dataset, `crypto-stellar.crypto_stellar`, exposes `history_operations`, `history_transactions`, and `history_ledgers`. Official Hubble docs state the operations table is partitioned by `batch_run_date` and clustered by `transaction_id` and `type`; transaction records expose `id`, `transaction_hash`, `ledger_sequence`, and raw base64 XDR field `tx_meta`. Public source definitions in `stellar/stellar-dbt-public` confirm the relevant source columns.
+- **Targeted operation 25/26 discovery query (run in BigQuery UI using a user-owned billing project):**
+  ```sql
+  SELECT
+    op.ledger_sequence,
+    ledger.protocol_version,
+    ledger.transaction_count,
+    ledger.operation_count AS ledger_operation_count,
+    op.id AS operation_id,
+    op.type,
+    op.type_string,
+    op.transaction_id,
+    tx.transaction_hash,
+    tx.operation_count AS transaction_operation_count,
+    tx.tx_envelope,
+    tx.tx_meta
+  FROM `crypto-stellar.crypto_stellar.history_operations` AS op
+  JOIN `crypto-stellar.crypto_stellar.history_transactions` AS tx
+    ON tx.id = op.transaction_id
+  JOIN `crypto-stellar.crypto_stellar.history_ledgers` AS ledger
+    ON ledger.sequence = op.ledger_sequence
+  WHERE op.batch_run_date >= DATETIME '2024-03-19 00:00:00'
+    AND op.type IN (25, 26)
+    AND ledger.transaction_count BETWEEN 1 AND 32
+    AND ledger.operation_count <= 200
+  ORDER BY op.ledger_sequence, op.id
+  LIMIT 100
+  ```
+- **Low-volume parity-ledger discovery query:**
+  ```sql
+  SELECT sequence, protocol_version, transaction_count, operation_count, closed_at
+  FROM `crypto-stellar.crypto_stellar.history_ledgers`
+  WHERE batch_run_date >= DATETIME '2024-03-19 00:00:00'
+    AND protocol_version >= 20
+    AND transaction_count BETWEEN 1 AND 32
+    AND operation_count <= 200
+  ORDER BY sequence DESC
+  LIMIT 100
+  ```
+- Hubble docs caution that `LIMIT` does not reduce bytes scanned; use the partition filter and BigQuery dry-run/cost estimate before executing. SDF's public dataset is available, but external users pay their own query processing costs. No Hubble query has been executed in this workbench session and no candidate ledger/hash is yet verified.
+- **Fixture workflow:** validate the transaction hash and operation type from the index row; retrieve the candidate ledger's complete `LedgerCloseMeta` from AWS Public Blockchain SEP-0054 archive or a data-lake-backed RPC `getLedgers`; verify downloaded XDR size/hash, ledger sequence, direct operation discriminant, and SDK decoding. Run `decode_ledger_operations` with all three pinned adapters and compare full canonical `ops-1` JSON only if `tx_processing <= 32`, total `op_result_codes <= 200`, and the 24 KiB projection ceiling is respected.
+- **Legacy metadata caveat:** Hubble's raw `tx_meta` is per-transaction XDR, not a complete `LedgerCloseMeta`. It can help inspect historical `TransactionMeta` versions, but does not by itself produce a complete authentic ledger fixture. Existing AWS `v1.1` observations still show `TransactionMetaV4` across the nine inspected captures. Do not claim V0/V1/V3 fixture coverage until direct XDR inspection of a provenance-backed raw fixture proves it.
+- **External references:** SDF Hubble query guidance (`https://developers.stellar.org/docs/data/analytics/hubble/analyst-guide/optimizing-queries`), Hubble overview (`https://stellar.org/blog/developers/try-our-new-analytics-dataset`), ingestion overview (`https://developers.stellar.org/docs/data/analytics/hubble/developer-guide/source-system-ingestion/overview`), public ETL/schema repositories (`https://github.com/stellar/stellar-etl`, `https://github.com/stellar/stellar-dbt-public`), and SEP-0054 (`https://github.com/stellar/stellar-protocol/blob/master/ecosystem/sep-0054.md`).
+### Phase 9 Unit 7: Authentic Historical Parity & Gap Report (2026-12-03 — `93bf04bb67e1eaec52686e28ffa79ff61dadc08d`, `e4e0596a069adb7da909f3894db4800229227339`, `3d72b4e`, `196de7e`, `41afa61`, `b1f6a20bfe3abface11430e3b063b8eda8a207c9`; open)
+- **Timeout-Revert Correction (`3d72b4e`):** Reverted unnecessary 60s timeouts in `TestWorker_RunOps1_GoIngest` and `TestWorker_CompareV1_PopulatesComparisonContext` back to `adapter.DefaultTimeoutMs` (`30000` ms) in [`cmd/workbench-worker/op_compare_test.go`](cmd/workbench-worker/op_compare_test.go), retaining `60000` ms only on `TestWorker_CompareOps1_HistoricalFixtureFromEnv` (Node ESM cold-start rationale).
+- **Qualifying Historical `ops-1` Three-Adapter Parity (AWS Public Blockchain `v1.1/stellar/ledgers/pubnet`, MIT-0):**
+  - **Ledger `20000000`** (Protocol `10`, `LedgerCloseMetaV0`, `25` `tx_v0` envelopes, `25` `tx_processing` entries [`22` `txSUCCESS`, `3` `txFAILED`], `54` operations [`CHANGE_TRUST`: `1`, `MANAGE_SELL_OFFER`: `41`, `PAYMENT`: `3`, `SET_OPTIONS`: `9`], `TransactionMetaV4`: `25`; `20000000.xdr.zst` `9,277` B SHA-256 `03cce9759b867a6328bdf4aca539ff4b1d7a19306e8f31a916e9471e9949fba0`; `lcm_20000000.xdr` `48,916` B SHA-256 `1746cd104cc2bf58a0cff80d28adf7a67ba967314b59c8d27e0f0554e7d6baeb`): `go-ingest` (`v0.9.0`), `js-xdr` (`17.4.0`), and `rust-xdr` (`30.0.0`) produced byte-for-byte identical canonical `ops-1` JSON (`7,948` B, SHA-256 `de79298c7cd1a92be418ef9ca26ae5deb1123abc88dcaf5e322dd52f4d08fb46`); `TestWorker_CompareOps1_HistoricalFixtureFromEnv` passed (`221` field comparisons, `0` discrepancies, `projection_sha256: 01cac381f47be55a63148674266d1dc934706fb7e44c173c35090ff344e026b0`).
+  - **Ledger `25000000`** (Protocol `11`, `LedgerCloseMetaV0`, `14` `tx_v0` envelopes, `14` `tx_processing` entries [`12` `txSUCCESS`, `2` `txFAILED`], `26` operations [`MANAGE_SELL_OFFER`: `21`, `PAYMENT`: `4`, `SET_OPTIONS`: `1`], `TransactionMetaV4`: `14`; `25000000.xdr.zst` `7,146` B SHA-256 `ff381cda507779ad92f866c271b754b484709ca12a72ee73043150cee8127f23`; `lcm_25000000.xdr` `38,008` B SHA-256 `9ae0aecdde4f6cd5459284e7b2aca5aff5b9193a7c747693227345ebda7e1a35`): `go-ingest` (`v0.9.0`), `js-xdr` (`17.4.0`), and `rust-xdr` (`30.0.0`) produced byte-for-byte identical canonical `ops-1` JSON (`4,519` B, SHA-256 `7d2a494f956960c8127f08466d42c526062030a833fceae59676b5111adfe387`); `TestWorker_CompareOps1_HistoricalFixtureFromEnv` passed (`126` field comparisons, `0` discrepancies, `projection_sha256: 154eff0d639b620dc0fb2f3da5a5242921d213b2d0ce0d639bbec730a1e9e693`).
+  - Added opt-in regression test `TestWorker_CompareOps1_HistoricalFixtureFromEnv` in [`cmd/workbench-worker/op_compare_test.go`](cmd/workbench-worker/op_compare_test.go) (with explicit non-nil `ProjectionSHA256` and `BundleManifestSHA256` assertions across all 3 runs) and recorded fixture provenance in [`docs/validation/historical-fixture-inventory.md`](docs/validation/historical-fixture-inventory.md).
+- **Qualifying Historical `ops-1` Three-Adapter Parity (Testnet `Test SDF Network ; September 2015`, not Pubnet — independently reproduced `2026-12-03`):**
+  - **Ledger `5818357`** (AWS Public Blockchain `v1.1/stellar/ledgers/testnet/2025-12-18/FFA81BFF--5760000-5823999/FFA7380A--5818357.xdr.zst`; Protocol `30`, `LedgerCloseMetaV2`, `20` txs / `20` `tx_processing`, `20` ops incl. **Op `25` (`EXTEND_FOOTPRINT_TTL`)** at `tx_index=7` `5f20f76980a2ba2b99045ef946a118f64cc3e84f58d19a1bfec65b4109e0cd59` and `tx_index=16` `63d700d45dfc81e80dce2b666e5bf0f24f9b114e483f29f7fdabc7c141318972`, `TransactionMetaV4`: `20`; `.xdr.zst` `25,241` B SHA-256 `26108d1316028d42b42963f61bcfcb22f7ba8f35264e738b2ef6c332f037439f`; `lcm_5818357.xdr` `350,076` B SHA-256 `beb49ed5c832db9afbf58daef37f50f7d1691a99bb9cc6cfc966913a99ddfa09`; header hash `b9fdbef4ddcb50ebd91566885027613f17c1f5ceb5af739b73fabdf28634662d`): `WORKBENCH_HISTORICAL_LCM_PATH=.../lcm_5818357.xdr go test ./cmd/workbench-worker -v -run TestWorker_CompareOps1_HistoricalFixtureFromEnv -count=1` exited `0` (`158` field comparisons, `0` discrepancies, `projection_sha256: 857267a2c416313b777adbf6d76b948c437c016d6a551ad2d513fae25b3d72fb`).
+  - **Ledger `6059628`** (`https://soroban-testnet.stellar.org` `getLedgers` `startLedger=6059628`; Protocol `30`, `LedgerCloseMetaV2`, `23` txs / `23` `tx_processing`, `22` op results incl. **Op `26` (`RESTORE_FOOTPRINT`)** at `tx_index=17` `76813c13c087ac3f8a95278da16301fc3bf2d9d429251064dae0fb5b6cf22720`, `TransactionMetaV4`: `23`; `lcm_6059628.xdr` `203,264` B SHA-256 `6f240a6d9bdb35e1d06f7da46a7843bc9b0763bc939ff7a74ca7f2c100841c9f`; header hash `421f0bc85b6ae2c1a26dc6d28063641b98e098ba1d50b94209afc3e8e5090f3f`): `WORKBENCH_HISTORICAL_LCM_PATH=.../lcm_6059628.xdr go test ./cmd/workbench-worker -v -run TestWorker_CompareOps1_HistoricalFixtureFromEnv -count=1` exited `0` (`180` field comparisons, `0` discrepancies, `projection_sha256: 661badec5df4aa405655530d90430de2fbdd2b2ca49fd3a6db9048eb214f753f`).
+- **Additional Historical Source Investigation & Retrieval Blockers:**
+  - **Hubble BigQuery (`crypto-stellar.crypto_stellar`):** `bq` and `gcloud` CLI tools are not installed in this environment (`which bq gcloud` returned no binaries); Queries A and B could not be executed.
+  - **Horizon & Stellar RPC Retention:** `https://horizon.stellar.org` starts at `59497201` (scanned `59497201`+ and `65695001`+ windows had `0` ledgers with `1..32` txs; recent 2,000 operations had `0` type `25` or `26` records); `https://mainnet.sorobanrpc.com` `getLedgers` covers only `65684137`–`65805097` (~7 days, returning `-32600` for `29000000` and `50500000`).
+  - **Stellar Core History Archive (`https://history.stellar.org/prd/core-live/core_live_001/.well-known/stellar-history.json`):** Exposes checkpoint buckets, headers, transactions, and results (`currentLedger: 65806719`), not `LedgerCloseMeta`.
+  - **AWS Protocol 20 Activation Probe (`50310000..50310029`):** All 30 `.xdr.zst` objects were `>= 35 KB` (no low-volume `<= 32`-tx P20+ candidate found without Hubble index).
+  - **AWS `v1.0/stellar/` & Testnet `v1.1` Archive Probe (`2026-12-03`):** `v1.0/stellar/` returned `0` keys; `v1.1/stellar/ledgers/testnet/2025-06-18/` (`703999`: Proto `23`, `0` txs) and `2025-08-14/` (`2156494`: Proto `24`, `TransactionMetaV4`) did not yield pre-`V4` `TransactionMeta`.
+  - **Unresolved Gaps & Scope Decision Package:** See [`docs/validation/unit7-scope-decision.md`](docs/validation/unit7-scope-decision.md) (current `feat/phase9-operation-conformance` document, updated with reproduced Testnet evidence in `b1f6a20bfe3abface11430e3b063b8eda8a207c9`) for the requirement-by-requirement evidence matrix and project-owner decision options. Operation `25`, Operation `26`, and Protocol 20+ `LedgerCloseMetaV2` are now verified on authentic **Testnet** captures (`5818357`, `6059628`); authentic **`TransactionMeta` `V0`, `V1`, `V3`** full-ledger captures (and Pubnet-only Ops `25`/`26` + `LedgerCloseMetaV1` if required) remain open.
+- **Locally Reported Verification Results (not GitHub Actions CI):**
+  - `go test -v ./cmd/workbench-worker -run "TestWorker_RunOps1_GoIngest|TestWorker_CompareV1_PopulatesComparisonContext" -count=1`: passed (`1.05s`, `13.01s`).
+  - `go test ./... -count=1`: passed across all 13 Go test packages after `3d72b4e`.
+  - `go vet ./...` and `git diff --check`: passed after `3d72b4e`.
+  - `cd adapters/js-xdr-adapter && npm run check && npm test`: passed (`11/11`).
+  - `cd adapters/rust-xdr-adapter && cargo fmt --check && cargo check --locked && cargo test --locked`: passed (`9/9`).
+  - Historical `go test -race -p 1 ./... -count=1` on `e4e0596` timed out in `cmd/workbench-worker` (`V1_empty_tx_set`, `V1_truncated_257_txs`, `TestWorker_CompareSecurityCannotOverrideNodeOrEnv` at `20.14s`), while isolated `go test -race ./cmd/workbench-worker -count=1` passed (`226.842s`).
+- **Historical CI Status (superseded by green `Core Engine CI` run `48647635048` / run #27 below):** Prior to PR #4 CI verification, no push workflow run had been observed on `feat/phase9-operation-conformance`.
+- **Historical Next Task (superseded by Unit 7 completion below):** Previously blocked on authentic `TransactionMetaV3` retrieval and `V0`/`V1` owner scope decision.
+
+
+### Phase 9 Unit 7 Retrieval Research Update (2026-12-03)
+- Inspected the repository-pinned `github.com/stellar/go-stellar-sdk v0.9.0` Captive Core TOML implementation.
+- Identified a critical configuration hazard: `CaptiveCoreTomlParams.EmitVerboseMeta=true` can enable `BACKFILL_STELLAR_ASSET_EVENTS`, which makes historical protocol <=22 transactions emit `TransactionMetaV4`. Do not use verbose metadata for Unit 7 historical-variant capture.
+- Required explicit settings: `EmitVerboseMeta=false`, `EmitUnifiedEvents=false`, `EmitUnifiedEventsBeforeProtocol22=false`, and `BackfillRestoreMeta=&false`; inspect generated TOML and require `EMIT_CLASSIC_EVENTS=false`, `BACKFILL_STELLAR_ASSET_EVENTS=false`, `BACKFILL_RESTORE_META=false`.
+- Captive Core bounded-range retrieval returns full `LedgerCloseMeta` and requires a trusted history archive. CAP-0001 and protocol-era evidence guide V0/V1/V3 candidate ranges; direct XDR inspection remains mandatory.
+- Research documented in `docs/validation/unit7-scope-decision.md`. This was source inspection only: no Core binary was available, no replay was run, no fixture or parity result is claimed.
+- **Captive Core Execution Blocker Check (2026-12-03, post-`f133785`):** Confirmed Captive Core replay cannot execute in this environment: `which stellar-core` returned not found, `find /usr /opt /home -maxdepth 3 -name "*stellar-core*"` found no binary, `apt-cache policy stellar-core` returned `Unable to locate package stellar-core`, and `docker images` contains no `stellar-core` image. Direct inspection of `go-stellar-sdk@v0.9.0/ingest/ledgerbackend/toml.go` (lines 540–645) also confirms that when `EmitVerboseMeta=false`, `EmitUnifiedEvents=false`, and `EmitUnifiedEventsBeforeProtocol22=false`, `EMIT_CLASSIC_EVENTS` and `BACKFILL_STELLAR_ASSET_EVENTS` are omitted unless explicitly set on `CaptiveCoreToml` (`EnableEmitClassicEvents`, `EnableBackfillStellarAssetEvents`) or in a base TOML. No replay was executed and no V0/V1/V3 fixtures were retrieved.
+- **Historical next task (superseded by Unit 7 completion below):** Superseded by the owner's `2026-12-09` `V0`/`V1` waiver and completed Pubnet `50496895` `V3` verification.
+
+
+### Phase 9 Unit 7 Historical Ledger-Header Chain Calibration (2026-12-08)
+
+**Purpose and scope:** Two adjacent bounded Stellar Core `verify-checkpoints` runs were completed to measure historical ledger-header chain verification. This is separate from authentic historical `LedgerCloseMeta` retrieval and does not close Unit 7.
+
+**Execution environment (operator-reported):**
+- Binary: `/usr/bin/stellar-core`, version `30.0.0`.
+- Stellar Core source commit: `0e49751aa9ddf892302cca02cea7f3f5d97df9f1`.
+- Repository branch: `feat/phase9-operation-conformance`.
+- Repository HEAD before and after both runs: `04ea08fb5611e0abb83f2bdb2aad1ccd0a6459d1`.
+- Working tree reported clean before and after.
+- Both runs used isolated temporary databases/configurations and output directories. No repository, persistent Core configuration, commits, pushes, or issues were changed during the benchmark.
+
+**Segment results:**
+
+| Measure | Segment 1 | Segment 2 |
+|---|---:|---:|
+| Isolated directory | `/tmp/unit7_bench_65536` | `/tmp/unit7_bench_65536_second` |
+| Trust anchor | Ledger `65890239`, hash `16272b859f204e84de7df493caa6eab354fbf86a23af5ac37c18e2104e459f91` (live SCP anchor) | Ledger `65824767`, hash `0fc06df7e4cda14b8d72691086016335533afbd5d323e60285b66ccbc542a692` (Segment 1 verified output) |
+| Verified header range | `65824704..65890239` | `65759232..65824767` |
+| Header verifications | `65,536` | `65,536` |
+| Checkpoint files | `1,024` | `1,024` |
+| Verification batches | `16` | `16` |
+| Wall time | `69.98s` | `65.51s` |
+| CPU user / system | `134.65s / 34.07s` | `125.76s / 31.17s` |
+| Peak RSS | `37,436 KB` (`~36.56 MiB`) | `36,520 KB` (`~35.66 MiB`) |
+| Swap | `0` | `0` |
+| Disk used | `8.6 MB` | `9.2 MB` |
+| Core warnings / errors | `0 / 0` | `0 / 0` |
+| Exit code | `0` | `0` |
+| Output JSON checkpoint entries | `1,024` | `1,024` |
+| Output JSON SHA-256 | `984c1ed15b35ee50c3f39425140e705098a9e7856af0265652ae33cdf30a11c0` | `1ba4860bbf0e5fd44e699f61bd15c80981e45cff5efdfd858fc5e0c95a6bc9bc` |
+
+Segment 1 output's lowest checkpoint entry was ledger `65824767` with hash `0fc06df7e4cda14b8d72691086016335533afbd5d323e60285b66ccbc542a692`. Segment 2 used that exact ledger/hash as its incoming trust anchor and produced a lowest checkpoint entry at ledger `65759295` with hash `673a523cdf19fb505eb50a227d3c4a4dfc65de5a489b7fdd1b8122ce75c7758f`.
+
+**Combined coverage accounting:** The two inclusive ranges overlap on the 64-header checkpoint `65824704..65824767`. Therefore, the runs performed `131,072` header verifications in total, covering `131,008` unique consecutive ledger headers across the union `65759232..65890239`. Do not describe this as 131,072 unique headers.
+
+**Verification basis reported by the operator:** Stellar Core logs recorded 1,024 checkpoint downloads and 1,024 per-ledger trusted-hash checks per segment, with 16 completed verification batches. Source inspection of `VerifyLedgerChainWork::verifyHistoryOfSingleCheckpoint` in the reported Core source commit identified per-entry header SHA-256 validation, previous-hash linkage, contiguous ledger sequence checks, and trusted checkpoint endpoint validation. These are ledger-header chain checks, not `LedgerCloseMeta` authenticity checks.
+
+**Output integrity references:**
+- Segment 1: `/tmp/unit7_bench_65536/verified.json`, SHA-256 `984c1ed15b35ee50c3f39425140e705098a9e7856af0265652ae33cdf30a11c0`.
+- Segment 2: `/tmp/unit7_bench_65536_second/verified.json`, SHA-256 `1ba4860bbf0e5fd44e699f61bd15c80981e45cff5efdfd858fc5e0c95a6bc9bc`.
+- Earlier single-checkpoint output retained at `/tmp/unit7_bench_vcheckpoints/verified.json` and `/tmp/unit7_bench_64hdrs/verified.json`, each SHA-256 `d091e5597cfe0f9e660e1593ec9ab5e069a289fd7124d37cfa889bc17de6070e`.
+
+**Operational note:** A separate agent/API request returned HTTP 503 due to unavailable Gemini capacity. This was not a Stellar Core verification error; both local Core commands are reported to have exited successfully. The command outputs remain on the operator's machine and were not uploaded to the repository.
+
+**Interpretation and limitations:**
+- The two runs demonstrate repeatable bounded verification of adjacent ledger-header ranges on the reported Core build, with approximately 65–70 seconds wall time and under 37 MiB peak RSS per 65,536-header run.
+- This does not establish authenticity or availability of complete historical `LedgerCloseMeta` captures.
+- It does not demonstrate authentic nested `TransactionMetaV0`, `V1`, or `V3` coverage, nor three-adapter `ops-1` parity for those variants.
+- It does not replace the outstanding historical fixture and provenance requirements in this Unit 7 decision package.
+
+**Historical status / next task (superseded by Unit 7 completion below):** Superseded by the `2026-12-09` owner decision and `2026-12-10` Pubnet `50496895` `V3` verification.
+
+
+### Phase 9 Unit 7 Captive Core Variant-Selection Finding (2026-12-08)
+
+**Purpose:** Record the operator-reported bounded Captive Core retrieval attempt and the resulting Stellar Core source-level limitation. This update does not close Unit 7 or approve Option A.
+
+**Execution identity and repository state (operator-reported):**
+- Stellar Core: `30.0.0`, source commit `0e49751aa9ddf892302cca02cea7f3f5d97df9f1`.
+- Go: `go1.25.1 linux/amd64`; repository SDK: `github.com/stellar/go-stellar-sdk v0.9.0`.
+- Local repository HEAD before/after: `04ea08fb5611e0abb83f2bdb2aad1ccd0a6459d1`; remote feature branch HEAD: `906607897ef5c1d91447c6c3d609ec02aec4cb4d`.
+- Working tree reported clean. No repository files, commits, branches, PRs, issues, or persistent Core configuration were changed. Captures/logs remain under `/tmp/unit7_captive_core/`.
+
+**Safe Captive Core configuration:** The operator generated TOML through the pinned SDK with `EmitVerboseMeta=false`, `EmitUnifiedEvents=false`, `EmitUnifiedEventsBeforeProtocol22=false`, `BackfillRestoreMeta=false`, `EnableEmitClassicEvents=false`, `EnableBackfillStellarAssetEvents=false`, and `Strict=true`. The inspected TOML explicitly contained `EMIT_CLASSIC_EVENTS=false`, `BACKFILL_STELLAR_ASSET_EVENTS=false`, and `BACKFILL_RESTORE_META=false`, using an isolated storage path and the SDF Pubnet history archive.
+
+**Attempted complete LCM capture — ledger `19000063`:**
+- Network: Pubnet; protocol: `9`; outer `LedgerCloseMetaV0` / `TransactionSetV0`.
+- Retrieval: `BoundedRange(19000063, 19000063)`; reported duration `8m11.195s`.
+- Raw XDR: `13,468` bytes; SHA-256 `99b07b06b71a4bbc398d21c1930551ce64674f3f044d0187f67a84390876975f`.
+- Inspector result: `9` transactions, `9` `tx_processing` entries, `18` operations, all within Unit 7 limits; nested metadata was `TransactionMetaV2: 9`, **not V0**.
+- The existing `TestWorker_CompareOps1_HistoricalFixtureFromEnv` reportedly passed across all three adapters: `runs=3`, `field_comparisons=88`, `discrepancies=0`, projection SHA-256 `096dec4f3d81e557baa984548b096cf54388827d92abdf669624aea7da26c0c3`. This is V2 parity evidence only and does not satisfy the V0 requirement.
+- The operator reports that the LCM header hash `bfe10a1f1ae6c8a6b59df3f8e68111766380ded482d574d6f4adfa00d197cad0` was corroborated against the corresponding history-archive ledger header. The Captive Core SDK path used for this attempt did not pass `--trusted-checkpoint-hashes`; record this as a provenance/trust limitation rather than treating the header cross-check as a complete independent trust-chain verification.
+
+**Core 30 source-level finding (operator-reported direct source inspection):**
+- In Stellar Core `TransactionMeta.cpp`, `TransactionMetaBuilder::TransactionMetaWrapper` states that Core no longer supports producing/consuming TransactionMeta variants `0` and `1`, and its version switch handles only `2`, `3`, and `4`.
+- Therefore, this Core 30 build cannot be used to retrieve authentic TransactionMetaV0 or V1 through Captive Core, regardless of the tested TOML configuration. The V0 attempt returning V2 is consistent with that source.
+- A qualifying V0/V1 capture now requires either an existing provenance-backed archive retaining complete pre-normalized LCM XDR, or an appropriate historical Stellar Core release capable of emitting the relevant variant. Compatibility of older Core releases with the current history archive has not been established.
+- Core 30 can emit TransactionMetaV3 for Protocol 20–22 when backfill is disabled. The sampled Pubnet checkpoint windows (`50310015..50312063`, reported minimum transaction count 56, and ledger `56200063`, 119 transactions) did not yield a qualifying ledger with `<=32` transactions. This is a limited sample, not proof that no qualifying ledger exists.
+
+**Execution and test notes:**
+- The Gemini model/API request returned HTTP 503 for lack of capacity. This was an external analysis-service failure, not a Stellar Core or parity-test failure.
+- Stage 2 replay for ledgers `20000000` / `25000000` was correctly not repeated after the Core source inspection established that Core 30 emits V2 for pre-Protocol-20 history with the selected backfill settings.
+- No V0/V1/V3 qualifying capture was obtained by this attempt.
+
+**Historical status / next task (superseded by Unit 7 completion below):** Superseded by the `2026-12-09` owner decision and `2026-12-10` Pubnet `50496895` `V3` verification.
+
+
+### Phase 9 Unit 7 Historical LCM Feasibility Boundary (2026-12-08)
+
+**New operator-reported historical Core release investigation:** The read-only tag/source survey reports that the METADATA_OUTPUT_STREAM configuration and complete LedgerCloseMeta output were introduced in Stellar Core v12.3.0, while Core had already switched transaction metadata construction to TransactionMetaV2 in v12.2.0. Earlier releases (v9.x through v12.1.x) emitted V0/V1 transaction metadata to per-transaction history storage, but did not produce complete LedgerCloseMeta records. On this evidence, no released Stellar Core version emitted a network-derived complete LCM containing nested TransactionMetaV0 or TransactionMetaV1.
+
+**Consequence:** The prior V0/V1 complete-LCM retrieval objective is structurally impossible through released Stellar Core history replay. A pre-normalized complete-LCM archive cannot provide those variants if no such LCM was emitted in the first place. Hubble's per-transaction tx_meta may support a different per-transaction metadata test, but it is not a complete LCM and cannot silently substitute for the existing requirement.
+
+**Remaining retrievable LCM variant:** TransactionMetaV3 remains a legitimate complete-LCM target for Pubnet Protocols 20–22 using Core 30.0.0 with backfill disabled. The operator proposes a zero-cost candidate filter using bounded HTTP HEAD requests and selective downloads/parsing of SDF history archive transactions-*.xdr.gz checkpoint files to find ledgers with 1–32 transactions and no more than 200 operations. This candidate-discovery procedure has not yet been executed or validated; it must first establish how archive transaction files map to individual ledger sequences and whether their contents provide reliable transaction/operation counts.
+
+**Trust and cost boundary:** Header hash corroboration alone does not authenticate the tx_processing metadata payload. Any final Core-replayed LCM fixture must be derived from an authenticated checkpoint using the trusted-checkpoint-hash path, with raw XDR and logs retained. The previously calibrated adjacent header-chain runs cover 131,008 unique headers; extrapolated full-chain verification time in the supplied investigation is an estimate, not a completed run. No BigQuery query is authorized without a dry-run cost estimate and explicit approval.
+
+**Owner scope decision required:** The owner must decide whether the V0/V1 requirement is (a) waived as complete-LCM variants that Stellar Core never emitted, or (b) explicitly redefined as per-transaction V0/V1 metadata verification using authentic transaction-level XDR, which is a scope change and does not establish full-LCM parity. TransactionMetaV3 complete-LCM retrieval remains a separate outstanding task. No choice is implied by this evidence update.
+
+**Execution status:** The supplied investigation was read-only. It reports no legacy Core builds, no V3 candidate downloads/replay, no BigQuery query, and no repository edits by the local operator. The repository owner has not approved a scope change or waiver.
+
+**Historical next task (superseded by Unit 7 completion below):** Superseded by the `2026-12-09` owner decision and `2026-12-10` Pubnet `50496895` `V3` verification.
+
+---
+
+### Phase 9 Unit 7 Owner Decision & Authorized `TransactionMetaV3` Verification (2026-12-09)
+
+- **Owner Scope Decisions (Explicitly Approved):**
+  1. **Waive authentic complete-`LedgerCloseMeta` `TransactionMetaV0` and `TransactionMetaV1` coverage:** Based on the historical Stellar Core source investigation (`v9.x`–`v12.1.x` predated `METADATA_OUTPUT_STREAM` / `LedgerCloseMeta`; `v12.2.0` switched to `V2` before `v12.3.0` introduced `LedgerCloseMeta`), do not continue searching for complete-`LCM` `V0`/`V1` records via historical Core replay. Synthetic `V0`/`V1` coverage remains in place.
+  2. **Defer per-transaction metadata testing:** Do not redefine Unit 7 `V0`/`V1` coverage as per-transaction metadata testing; defer any per-transaction `tx_meta` track to a possible future phase.
+  3. **Proceed with authentic `TransactionMetaV3` complete-`LCM` verification:** Target candidate **Pubnet ledger `50496895`** (Protocol `20`, `26` transactions, `83` operations, checkpoint boundary `50496895 % 64 == 63`; `transactions-0302857f.xdr.gz` `1,602,201` B SHA-256 `d3e5f52713a4f8efc14264db74b8c804003da00d213c84b91bd3ca77ab57d99f`; `ledger-0302857f.xdr.gz` `15,020` B SHA-256 `18397ab48a05f95cbc942d2d8969a693dca4442c3188723f422824465bbb7ddf`).
+  4. **Authorize bounded trusted-checkpoint verification for `50496895`:** Authenticate the hash chain downward from verified checkpoint `65759295` to `50496895` (`15,262,400` ledgers / `238,475` checkpoints; estimated `4.2–4.5` hours) in resumable `~1–2M`-ledger segments, validating segment overlap and continuity, and **stop for review before Core replay**.
+  5. **Unit 7 Status:** Unit 7 remains **OPEN** until `50496895` checkpoint authentication, conditional Core `30.0.0` non-backfill replay, nested `TransactionMetaV3` + `ops-1` limit verification (`tx_processing <= 32`, `ops <= 200`, `<= 24,576` B), and three-adapter parity all pass. Unit 8 must not begin prematurely.
+- **Historical next task (completed below):** Executed the authorized bounded trusted-checkpoint verification, Step 5 Core `30.0.0` replay, Core `85` vs. `83` reconciliation, and Step 6 three-adapter parity.
+
+---
+
+### Phase 9 Unit 7 Formal Closure & Green CI Verification (2026-12-10 — `9104f9617fec6e42ade73057f02fc9e291906c10`, `e16e70fae162d3a5654a5d9969a9a87242fcfb80`)
+
+- **Unit 7 Status:** **FORMALLY COMPLETE.** All Unit 7 technical verification, documentation reconciliation (`9104f9617fec6e42ade73057f02fc9e291906c10`), Go formatting CI fix (`e16e70fae162d3a5654a5d9969a9a87242fcfb80`), and GitHub Actions CI verification (`Core Engine CI` run `48647635048`, run #27) have passed. Complete evidence is recorded in [`docs/validation/unit7-scope-decision.md`](docs/validation/unit7-scope-decision.md) (Section 11) and [`docs/validation/historical-fixture-inventory.md`](docs/validation/historical-fixture-inventory.md) (Section 7).
+- **Preserved Owner Decisions (`0c55b78`):** Authentic complete-`LedgerCloseMeta` `TransactionMetaV0` and `TransactionMetaV1` coverage remains waived (structurally unemitted by released Stellar Core versions; synthetic `V0`/`V1` tests remain in place), and per-transaction `V0`/`V1` metadata testing remains deferred to a possible future phase.
+- **SCP-Anchored Trusted-Checkpoint Verification (`65890239 → 50496895`, operator-reported & read-only audited):**
+  - `13` continuous `verify-checkpoints` segments chained downward from live SCP anchor `65890239` (`16272b859f204e84de7df493caa6eab354fbf86a23af5ac37c18e2104e459f91`) to target checkpoint **`50496895`** (`3bd69b0d3584f89f1fbc2b676ef7f771ac3e07f610f2206af23ea26bcca44682`), covering `240,522` unique checkpoints (`15,393,408` ledger headers) with `0` verification errors.
+  - Recorded deviations: `MAX_CONCURRENT_SUBPROCESSES=64` on `seg_04`–`seg_10` (not repeated in Step 5), `seg_10/DONE` + `summary.json` wrapper omissions, and overnight host reboot (`2026-12-09` → `2026-12-10`) clearing `/tmp` artifacts (not fabricated or silently recreated).
+- **Step 5: Bounded Non-Backfill Replay & Direct XDR Inspection (`lcm_50496895.xdr`, external to repository):**
+  - Stellar Core `30.0.0` (`0e49751aa9ddf892302cca02cea7f3f5d97df9f1`), `catchup 50496895/1 --trusted-hash 3bd69b0d3584f89f1fbc2b676ef7f771ac3e07f610f2206af23ea26bcca44682`, `EMIT_CLASSIC_EVENTS=false`, `BACKFILL_STELLAR_ASSET_EVENTS=false`, `BACKFILL_RESTORE_META=false`, default concurrency, `DATABASE="sqlite3://:memory:"`, exit `0` (`55:14.63`, peak RSS `2,359,732 KiB`, `0` swaps, `0` Core errors; prior timed-out attempts 1 & 2 preserved in persistent scratch directory).
+  - Raw `lcm_50496895.xdr` (stored externally, not committed to Git): `113,488` B, SHA-256 `cfa5e4011fcfc62b17be8e49053d2ea9aed68f258d1866a8daf2e12cf9a6957f`; Pubnet Protocol `20`; outer `LedgerCloseMetaV1`; **`26` nested `TransactionMetaV3` (`100%`)**; `26` `tx_processing` (`<= 32`); `83` actual operations and `83` `op_result_codes` (`<= 200`); canonical `ops-1` projection `9,479` B (`<= 24,576`); header hash `3bd69b0d3584f89f1fbc2b676ef7f771ac3e07f610f2206af23ea26bcca44682`.
+  - **Core `85` vs. XDR `83` reconciliation:** `81` regular ops + `2` fee-bump inner ops = `83` actual XDR ops/results; Core `FeeBumpTransactionFrame::getNumOperations()` (`src/transactions/FeeBumpTransactionFrame.cpp:643-646`) adds `+1` per fee-bump wrapper per CAP-0015 (`83 + 2 = 85` in `ApplicableTxSetFrame::summary()`, `src/herder/TxSetFrame.cpp:2365, 2379`). No mismatch.
+- **Step 6: Three-Adapter Historical Parity (locally executed, not GitHub Actions CI):**
+  - `WORKBENCH_HISTORICAL_LCM_PATH=.../lcm_50496895.xdr go test -v ./cmd/workbench-worker -run '^TestWorker_CompareOps1_HistoricalFixtureFromEnv$' -count=1`: **PASS** (exit `0`, test `7.79s`, package `12.402s`, `comparison_id=cmp_1cd7f258ef8ef657430e725f43be9d89`, `runs=3`, `field_comparisons=259`, `discrepancies=0`, `projection_sha256=5b8c4a22712361c3f94897da5e030d72321a60f88791c8183a2de6df26a2a665`).
+  - Verified per-adapter breakdown (`workbench-worker compare --operation decode_ledger_operations`, `cmp_1b1706d01dd69b9bea142746a29e41ac`, exit `0`): `go-ingest` (`dev` / `v0.9.0`, bundle `9953fce2395109c42dea07993d1261f7664700276e2d3cdb735fdc560f355615`), `js-xdr` (`0.1.0` / `17.4.0`, bundle `e57dc4cfcf421a290fe71f4e127eab53c74ac617bc69b03c6f97723c8cb1240f`), and `rust-xdr` (`0.1.0` / `30.0.0`, bundle `116c850dff37a56ce9a4354b9295327bc7145004529f00703ee70861e580ba55`), all `completed`/`pass`/`success` with identical canonical `projection_sha256` `5b8c4a22712361c3f94897da5e030d72321a60f88791c8183a2de6df26a2a665` (Step 5's earlier `a8679fa9...` digest was Python sorted-key JSON serialization).
+- **CI Formatting Fix & GitHub Actions Verification (`e16e70fae162d3a5654a5d9969a9a87242fcfb80`):**
+  - Exact one-file change: [`tools/inspect-ledger-features/main.go`](tools/inspect-ledger-features/main.go) (`gofmt` alignment on `FeatureReport` struct).
+  - Local checks: `gofmt -l .` (clean), `git diff --check` (clean), `go vet ./tools/inspect-ledger-features/...` (pass), `go test -v ./tools/inspect-ledger-features/... -count=1` (`2/2` passed).
+  - **GitHub Actions `Core Engine CI`:** Run ID **`48647635048`** (run **#27**, `pull_request` event, `https://github.com/LedgerWorkbench/stellar-integrity-workbench/actions/runs/48647635048`), job `Go Core Verification` (`149514020388`), **`completed` / `success`** (`2m20s`). All **13 verification steps** passed (`0` skipped, `0` failed): JS adapter install/verify, Rust adapter verify/build, Go module verification, Go formatting, `go vet`, build all packages, unit/integration tests, and race-detector tests.
+- **Separate Outstanding Governance / Release Items (Verified on GitHub `2026-12-10`, Not Merged):**
+  - **PR #2 (`OPEN`, `MERGEABLE`):** `docs/adr-003-historical-operation-conformance` → `main` (`https://github.com/LedgerWorkbench/stellar-integrity-workbench/pull/2`).
+  - **PR #4 (`OPEN`, `MERGEABLE`):** `feat/phase9-operation-conformance` → `main` (`https://github.com/LedgerWorkbench/stellar-integrity-workbench/pull/4`).
+- **Historical next task (completed in Unit 8 below):** Completed Phase 9 Unit 8 CI review, clean-clone verification, documentation reconciliation, and ADR-003 Section 17.2 acceptance review.
+
+---
+
+### Phase 9 Unit 8: CI, Documentation, Clean-Clone Verification & Acceptance Review (2026-12-10)
+
+- **Unit 8 Status:** **COMPLETE** (pending owner review and separate PR #2 / PR #4 governance & merge decisions; Phase 9 is **not** declared merged/closed until governance review and open PR gates are resolved).
+- **Phase 9 Unit Summary (Units 0–8):**
+  - **Unit 0 (`b98cd71`):** ADR-003 acceptance branch & `feat/phase9-operation-conformance` initialized from `main` (`39cb8a36`).
+  - **Unit 1 (`cc7bb1d`):** `tools/inspect-ledger-features` and `docs/validation/historical-fixture-inventory.md`.
+  - **Unit 2:** `OperationSemanticProjection` (`ops-1`), canonical enum tables, strict JSON schema, and calibrated `32` txs / `200` ops / `24 KiB` budget (`internal/evidence/op_budget_test.go`).
+  - **Unit 3 (`dd44ed3`, `68c65a9`):** Go (`go-ingest`) `decode_ledger_operations` + boundary tests.
+  - **Unit 4 (`3775615`, `0752089`):** JavaScript (`js-xdr`) `decode_ledger_operations` + Go/JS conformance tests.
+  - **Unit 5 (`632a805`):** Rust (`rust-xdr`) `decode_ledger_operations` + Go/Rust conformance tests.
+  - **Unit 6 (`21dae59`, `e7fe358`, `66d3ab2`, `5d174a2`):** Multi-way `CompareOperationProjectionsMulti`, worker `--operation` integration, `comparison_context` enforcement, and `tx_set_summary.envelope_count` corrective fix across Go/JS/Rust.
+  - **Unit 7 (`93bf04b`..`2c00851`):** Authentic historical 3-adapter `ops-1` parity on Pubnet `20000000`, `25000000`, and SCP-anchored `50496895` (`TransactionMetaV3`, `259` field comparisons, `0` diffs), Testnet `5818357` (Op `25`) & `6059628` (Op `26`), owner-approved `V0`/`V1` complete-LCM waiver, Go formatting CI fix (`e16e70f`), and green `Core Engine CI` runs `48647635048` (#27) & `48658290355` (#28).
+  - **Unit 8 (`7151d62` + this documentation commit):** Added `feat/phase9-operation-conformance` to `on.push.branches` in `.github/workflows/core-ci.yml`, executed full clean-clone verification, reconciled Phase 9 documentation (`README.md`, `docs/architecture/adapter-compatibility.md`, `docs/architecture/cross-sdk-comparison.md`, `docs/architecture/operation-projection-ops1.md`, `PROJECT-STATUS.md`), and audited ADR-003 Section 17.2 acceptance criteria.
+- **Clean-Clone Verification (2026-12-10, fresh clone of `origin/feat/phase9-operation-conformance` at `2c00851d0b08b87b7749cb5213f2a110c80cb9af` in `/tmp/unit8_clean_clone`):**
+  - Toolchains: `go1.25.1 linux/amd64`, Node `v24.21.0` / `npm 11.19.0`, `rustc 1.97.1` / `cargo 1.97.1`.
+  - `(cd adapters/js-xdr-adapter && npm ci && npm run check && npm test)`: **PASS** (`11/11`, `0` failed, `0` skipped, `9.77s`, exit `0`).
+  - `(cd adapters/rust-xdr-adapter && cargo fmt --check && cargo check --locked && cargo test --locked && cargo build --release --locked)`: **PASS** (`9/9`, `0` failed, release build succeeded, exit `0`).
+  - `go mod verify`, `gofmt -l .` (`0` unformatted), `go vet ./...`, `go build ./...`, and binary builds (`./bin/go-ingest-adapter`, `./bin/workbench-worker`, `./bin/rust-xdr-adapter`): **PASS** (exit `0`).
+  - `go test ./... -count=1`: **PASS** (`13/13` Go test packages, `cmd/workbench-worker` `102.079s`, exit `0`).
+  - `go test -race ./... -count=1`: **PASS** (`13/13` Go test packages, `cmd/workbench-worker` `161.686s`, exit `0`).
+  - **External fixture distinction:** Raw historical `.xdr` binaries are intentionally external to Git; `TestWorker_CompareOps1_HistoricalFixtureFromEnv` skips cleanly when `WORKBENCH_HISTORICAL_LCM_PATH` is unset, while all self-contained unit, conformance, and synthetic 3-way end-to-end tests pass without network access or local caches.
+- **GitHub Actions CI Evidence:**
+  - `Core Engine CI` run `48647635048` (#27, `pull_request`, `e16e70f`): `completed` / `success` (`2m20s`, all 13 verification steps passed).
+  - `Core Engine CI` run `48658290355` (#28, `pull_request`, `2c00851`): `completed` / `success` (`2m18s`, all 13 verification steps passed).
+  - `Core Engine CI` run `48664598556` (#29, `push`, `19b7a637`) and run `48664611982` (#30, `pull_request`, `19b7a637`): both `completed` / `success` (`2m17s`, all 13 verification steps passed).
+- **ADR-003 Section 17.2 Acceptance Gate Summary:**
+  1. **Historical fixture inventory (6 dimensions):** Met with documented owner scope qualification (`20000000`, `25000000`, `50496895` on Pubnet; `5818357` [Op `25`], `6059628` [Op `26`] on Testnet; complete-LCM `TransactionMetaV0`/`V1` explicitly waived `2026-12-09`; raw captures stored externally per policy).
+  2. **Direct XDR inspection & feature assertions:** Met (`tools/inspect-ledger-features` + direct XDR inspection across all historical captures, including `26/26` `TransactionMetaV3` in `50496895`).
+  3. **All three pinned SDKs decode every selected fixture:** Met (`go-ingest` `v0.9.0`, `js-xdr` `17.4.0`, `rust-xdr` `30.0.0`).
+  4. **Versioned, exhaustive canonical enum mapping table + cross-SDK tests:** Met (`internal/adapter/op_enums.go`, `adapters/js-xdr-adapter/src/op_enums.js`, `adapters/rust-xdr-adapter/src/op_enums.rs`, Go/JS & Go/Rust conformance tests).
+  5. **Representative & worst-case serialized-size measurements within `1 MiB` + no silent truncation:** Met (`internal/evidence/op_budget_test.go`, calibrated `32` txs / `200` ops / `24 KiB` ceilings, worst-case 8-way mismatch `897,938` B `<= 1,048,576` B).
+  6. **Cross-SDK boundary & classification tests for `decode_ledger_operations`:** Met across Go, JS, and Rust unit, boundary, conformance, and worker test suites (`13/13` Go packages + `-race`, JS `11/11`, Rust `9/9`).
+  7. **Regression tests for v1 evidence bundles & v1.0.0/v2.0.0 comparison reports:** Met (`decode_ledger_meta` default preserved, legacy v2.0.0 without `comparison_context` decoded cleanly, `WriteComparisonReportV2` requires `comparison_context`).
+- **Remaining Limitations, PR Status & Governance Gates:**
+  - **PR #2 (`MERGED` at `819f596b5af23253417b931457ae2efd18e2c165`):** `docs/adr-003-historical-operation-conformance` → `main` (`https://github.com/LedgerWorkbench/stellar-integrity-workbench/pull/2`) — merged to `main`; [`docs/architecture/adr-003-historical-protocol-regression-and-operation-level-conformance.md`](docs/architecture/adr-003-historical-protocol-regression-and-operation-level-conformance.md) is now present on `main` and integrated into `feat/phase9-operation-conformance`.
+  - **PR #4 (`OPEN`, unmerged):** `feat/phase9-operation-conformance` → `main` (`https://github.com/LedgerWorkbench/stellar-integrity-workbench/pull/4`) — Phase 9 implementation PR reconciled against `origin/main` (`819f596b5af23253417b931457ae2efd18e2c165`).
+  - Project-wide documentation audit (e.g., `CHANGELOG.md`, `ARCHITECTURE.md`, `docs/architecture/core-engine.md`) deferred to the final documentation audit per agreed workflow.
+  - Node.js 20 deprecation annotation on pinned GitHub Actions `actions/checkout@v4.2.2` and `actions/setup-go@v5.6.0` (non-failing; track in future CI maintenance).
+- **Exact Next Task:** **Owner governance and release review of PR #4 (Phase 9 implementation) after verifying green GitHub Actions CI on the reconciled merge commit, followed by the separate final project-wide documentation audit when authorized.**

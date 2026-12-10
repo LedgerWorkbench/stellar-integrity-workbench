@@ -10,7 +10,7 @@
   },
   "scripts": {
     "test": "node --test test/*.test.js",
-    "check": "node --check src/index.js src/protocol.js src/decoder.js src/projection.js"
+    "check": "node --check src/index.js src/protocol.js src/decoder.js src/projection.js src/op_enums.js src/op_projection.js"
   },
   "dependencies": {
     "@stellar/stellar-sdk": "17.4.0"

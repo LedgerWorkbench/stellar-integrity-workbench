@@ -9,6 +9,7 @@ Stellar Integrity Workbench is a local-first conformance and regression replay e
 - **Phase 6 Core Engine (Units 1–10):** Local Go CLI worker (`cmd/workbench-worker`), allowlisted Go ingestion adapter (`cmd/go-ingest-adapter`), corpus manifest validation, root-confined input verification, typed assertion engine, immutable evidence bundle writer/verifier, JSON/Markdown reporting, pre-persistence/pre-parse sensitive-content validation, and GitHub Actions CI workflow.
 - **Phase 7 Cross-SDK Conformance (Units 0–8):** Independent JavaScript XDR adapter (`adapters/js-xdr-adapter`, `@stellar/stellar-sdk@17.4.0` on Node.js 24), shared `LedgerSemanticProjection` v1 canonical projection and hashing, `--adapter` selection on `run`, and `workbench-worker compare`.
 - **Phase 8 Rust XDR Adapter & Multi-Way Conformance (Units 0–10):** Independent Rust XDR adapter (`adapters/rust-xdr-adapter`, `stellar-xdr = "=30.0.0"` on `rustc 1.97.1`), adapter-neutral multi-way comparison (`schemas/comparison-report-v2.schema.json` v2.0.0, `--adapters` selection, default 3-way `go-ingest,js-xdr,rust-xdr`), and v1/v2 backward-compatible verification.
+- **Phase 9 Historical Protocol & Operation-Level Conformance (Units 0–8):** Opt-in `decode_ledger_operations` (`ops-1`, `schemas/operation-semantic-projection.schema.json`) across `go-ingest`, `js-xdr`, and `rust-xdr`; bounded operation-level multi-way comparison (`CompareOperationProjectionsMulti`, `comparison_context` in `ComparisonReportV2` v2.0.0); `tools/inspect-ledger-features`; and authentic historical 3-adapter `ops-1` parity (Pubnet `20000000`, `25000000`, `50496895` [`TransactionMetaV3`]; Testnet `5818357` [Op `25`], `6059628` [Op `26`]).
 - **Go Toolchain:** Go 1.25+ (`go 1.25.0` in `go.mod`)
 - **Node.js Toolchain:** Node.js `24.21.0` (`@stellar/stellar-sdk@17.4.0` pinned in `adapters/js-xdr-adapter/package-lock.json`)
 - **Rust Toolchain:** Stable `rustc 1.97.1` / `cargo 1.97.1` (`stellar-xdr = "=30.0.0"` locked in `adapters/rust-xdr-adapter/Cargo.lock`, crate MSRV `1.87.0`)
@@ -59,7 +60,7 @@ Single-adapter replay (`--adapter` defaults to `go-ingest`, or pass `js-xdr` / `
   --output-dir ./artifacts
 ```
 
-Cross-SDK comparison (defaults to all three registered adapters `go-ingest,js-xdr,rust-xdr`, or pass `--adapters`):
+Cross-SDK comparison (defaults to all three registered adapters `go-ingest,js-xdr,rust-xdr`, or pass `--adapters`; `--operation` defaults to `decode_ledger_meta`, or pass `decode_ledger_operations` for `ops-1`):
 
 ```bash
 ./bin/workbench-worker compare \
@@ -67,6 +68,7 @@ Cross-SDK comparison (defaults to all three registered adapters `go-ingest,js-xd
   --input-root ./corpus \
   --input objects/sha256/<digest> \
   --output-dir ./artifacts \
+  --operation decode_ledger_operations \
   --json
 ```
 
@@ -80,6 +82,7 @@ Cross-SDK comparison (defaults to all three registered adapters `go-ingest,js-xd
 | `--output-dir` | Existing output directory for evidence bundles and reports (required) |
 | `--adapter` | Registered adapter ID for `run`: `go-ingest` (default), `js-xdr`, or `rust-xdr` |
 | `--adapters` | Comma-separated registered adapter IDs for `compare` (default: `go-ingest,js-xdr,rust-xdr`) |
+| `--operation` | Adapter operation: `decode_ledger_meta` (default, v1) or `decode_ledger_operations` (`ops-1`) |
 | `--json` | Emit a single JSON report (or sanitized JSON error envelope) to stdout |
 | `--timeout-ms` | Adapter execution timeout in milliseconds (default: `30000`, max: `3600000`) |
 | `--max-input-bytes` | Maximum allowed input bytes (default: `67108864` / 64 MiB, max: `1073741824`) |
@@ -122,6 +125,8 @@ Existing run bundles and report files are never overwritten (`O_EXCL`, `0400` pe
 ## Running Tests and Validation
 
 ```bash
+(cd adapters/js-xdr-adapter && npm ci && npm run check && npm test)
+(cd adapters/rust-xdr-adapter && cargo fmt --check && cargo check --locked && cargo test --locked && cargo build --release --locked)
 gofmt -l .
 go test ./... -count=1
 go test -race ./... -count=1
@@ -142,9 +147,12 @@ go mod verify
 - [`docs/architecture/replay-lifecycle.md`](docs/architecture/replay-lifecycle.md) — Execution states, outcomes, and failure handling
 - [`docs/architecture/adapter-compatibility.md`](docs/architecture/adapter-compatibility.md) — Verified adapter/SDK matrix
 - [`docs/architecture/cross-sdk-comparison.md`](docs/architecture/cross-sdk-comparison.md) — Cross-SDK comparison pipeline and canonical projection hashing
+- [`docs/architecture/operation-projection-ops1.md`](docs/architecture/operation-projection-ops1.md) — `OperationSemanticProjection` (`ops-1`) contract, enum mappings, and resource budget
 - [`docs/architecture/adr-001-js-adapter-integration.md`](docs/architecture/adr-001-js-adapter-integration.md) — ADR-001: Independent JavaScript SDK integration
 - [`docs/architecture/adr-002-rust-xdr-conformance.md`](docs/architecture/adr-002-rust-xdr-conformance.md) — ADR-002: Independent Rust XDR adapter and multi-way conformance
 - [`docs/validation/ledger-sample-65695102.md`](docs/validation/ledger-sample-65695102.md) — Authentic Pubnet ledger sample provenance and local validation notes
+- [`docs/validation/historical-fixture-inventory.md`](docs/validation/historical-fixture-inventory.md) — Historical fixture inventory, provenance, and three-adapter `ops-1` parity records
+- [`docs/validation/unit7-scope-decision.md`](docs/validation/unit7-scope-decision.md) — Phase 9 Unit 7 evidence matrix, owner waivers, and authentic `TransactionMetaV3` verification record
 
 ## Known Limitations
 

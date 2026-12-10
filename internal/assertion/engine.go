@@ -86,6 +86,37 @@ func ProjectionFromGoIngest(p *adapter.LedgerSemanticProjection) (*domain.Semant
 	return ProjectionFromShared(p)
 }
 
+// OperationProjectionFromShared maps an OperationSemanticProjection (ops-1)
+// into domain.SemanticProjection for assertion evaluation and bundle verification.
+func OperationProjectionFromShared(p *adapter.OperationSemanticProjection) (*domain.SemanticProjection, error) {
+	if p == nil {
+		return nil, nil
+	}
+	if int64(p.Ledger.Sequence) > domain.MaxStellarSequence {
+		return nil, fmt.Errorf("ledger sequence %d exceeds max %d", p.Ledger.Sequence, domain.MaxStellarSequence)
+	}
+	txCount := len(p.TxProcessing)
+	if int64(txCount) > domain.MaxStellarTransactionCount {
+		return nil, fmt.Errorf("transaction count %d exceeds max %d", txCount, domain.MaxStellarTransactionCount)
+	}
+	proto := int(p.Ledger.ProtocolVersion)
+	seq := int64(p.Ledger.Sequence)
+
+	hashes := make([]string, txCount)
+	for i, entry := range p.TxProcessing {
+		hashes[i] = entry.TxHash
+	}
+
+	return &domain.SemanticProjection{
+		DecodedType:                p.XDRType,
+		LedgerSequence:             &seq,
+		TransactionCount:           &txCount,
+		TransactionHashes:          hashes,
+		TransactionHashesTruncated: false,
+		ProtocolVersion:            &proto,
+	}, nil
+}
+
 // Evaluate validates expectations and evaluation inputs, evaluates each
 // expectation in manifest order, and derives the overall RunOutcome.
 //

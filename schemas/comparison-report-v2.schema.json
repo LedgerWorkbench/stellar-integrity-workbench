@@ -158,6 +158,21 @@
     "limitations": {
       "type": "array",
       "items": { "type": "string" }
+    },
+    "comparison_context": {
+      "type": "object",
+      "required": ["operation", "projection_version"],
+      "additionalProperties": false,
+      "properties": {
+        "operation": {
+          "type": "string",
+          "enum": ["decode_ledger_meta", "decode_ledger_operations"]
+        },
+        "projection_version": {
+          "type": "string",
+          "enum": ["1", "ops-1"]
+        }
+      }
     }
   }
 }
