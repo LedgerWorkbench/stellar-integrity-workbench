@@ -2,7 +2,7 @@
 
 **Repository:** `LedgerWorkbench/stellar-integrity-workbench`
 **Active Feature Branch:** `feat/phase9-operation-conformance`
-**Main Baseline (Phase 8 Merged):** `39cb8a36f45d53ee0ee7140e479a688a4ed7c0b2`
+**Main Baseline (Phase 8 + PR #2 ADR-003 Merged):** `819f596b5af23253417b931457ae2efd18e2c165`
 **Phase 6 Baseline (`feat/core-engine-foundation`):** `620d8f3c0a627f693060d97a523cc27575ef5c6a` (unchanged)
 **Phase 7 Baseline (`feat/js-adapter-conformance`):** `41d59c8d497de65ef502a98fd34c2d4c65c9c628` (unchanged)
 **Phase 8 Baseline (`feat/phase8-rust-xdr-conformance`):** merged to `main` at `39cb8a36f45d53ee0ee7140e479a688a4ed7c0b2`
@@ -418,7 +418,7 @@ Segment 1 output's lowest checkpoint entry was ledger `65824767` with hash `0fc0
 - **GitHub Actions CI Evidence:**
   - `Core Engine CI` run `48647635048` (#27, `pull_request`, `e16e70f`): `completed` / `success` (`2m20s`, all 13 verification steps passed).
   - `Core Engine CI` run `48658290355` (#28, `pull_request`, `2c00851`): `completed` / `success` (`2m18s`, all 13 verification steps passed).
-  - Post-push CI for Unit 8 commits (`7151d62` + documentation commit) will run on both `push` (`feat/phase9-operation-conformance`) and `pull_request` (PR #4).
+  - `Core Engine CI` run `48664598556` (#29, `push`, `19b7a637`) and run `48664611982` (#30, `pull_request`, `19b7a637`): both `completed` / `success` (`2m17s`, all 13 verification steps passed).
 - **ADR-003 Section 17.2 Acceptance Gate Summary:**
   1. **Historical fixture inventory (6 dimensions):** Met with documented owner scope qualification (`20000000`, `25000000`, `50496895` on Pubnet; `5818357` [Op `25`], `6059628` [Op `26`] on Testnet; complete-LCM `TransactionMetaV0`/`V1` explicitly waived `2026-12-09`; raw captures stored externally per policy).
   2. **Direct XDR inspection & feature assertions:** Met (`tools/inspect-ledger-features` + direct XDR inspection across all historical captures, including `26/26` `TransactionMetaV3` in `50496895`).
@@ -427,9 +427,9 @@ Segment 1 output's lowest checkpoint entry was ledger `65824767` with hash `0fc0
   5. **Representative & worst-case serialized-size measurements within `1 MiB` + no silent truncation:** Met (`internal/evidence/op_budget_test.go`, calibrated `32` txs / `200` ops / `24 KiB` ceilings, worst-case 8-way mismatch `897,938` B `<= 1,048,576` B).
   6. **Cross-SDK boundary & classification tests for `decode_ledger_operations`:** Met across Go, JS, and Rust unit, boundary, conformance, and worker test suites (`13/13` Go packages + `-race`, JS `11/11`, Rust `9/9`).
   7. **Regression tests for v1 evidence bundles & v1.0.0/v2.0.0 comparison reports:** Met (`decode_ledger_meta` default preserved, legacy v2.0.0 without `comparison_context` decoded cleanly, `WriteComparisonReportV2` requires `comparison_context`).
-- **Remaining Limitations, Open PRs & Governance Gates (Not Merged):**
-  - **PR #2 (`OPEN`, `MERGEABLE`):** `docs/adr-003-historical-operation-conformance` → `main` (`https://github.com/LedgerWorkbench/stellar-integrity-workbench/pull/2`) — ADR-003 document is not yet merged to `main`.
-  - **PR #4 (`OPEN`, `MERGEABLE`):** `feat/phase9-operation-conformance` → `main` (`https://github.com/LedgerWorkbench/stellar-integrity-workbench/pull/4`) — Phase 9 implementation PR.
+- **Remaining Limitations, PR Status & Governance Gates:**
+  - **PR #2 (`MERGED` at `819f596b5af23253417b931457ae2efd18e2c165`):** `docs/adr-003-historical-operation-conformance` → `main` (`https://github.com/LedgerWorkbench/stellar-integrity-workbench/pull/2`) — merged to `main`; [`docs/architecture/adr-003-historical-protocol-regression-and-operation-level-conformance.md`](docs/architecture/adr-003-historical-protocol-regression-and-operation-level-conformance.md) is now present on `main` and integrated into `feat/phase9-operation-conformance`.
+  - **PR #4 (`OPEN`, unmerged):** `feat/phase9-operation-conformance` → `main` (`https://github.com/LedgerWorkbench/stellar-integrity-workbench/pull/4`) — Phase 9 implementation PR reconciled against `origin/main` (`819f596b5af23253417b931457ae2efd18e2c165`).
   - Project-wide documentation audit (e.g., `CHANGELOG.md`, `ARCHITECTURE.md`, `docs/architecture/core-engine.md`) deferred to the final documentation audit per agreed workflow.
   - Node.js 20 deprecation annotation on pinned GitHub Actions `actions/checkout@v4.2.2` and `actions/setup-go@v5.6.0` (non-failing; track in future CI maintenance).
-- **Exact Next Task:** **Owner governance and release review of PR #2 (ADR-003) and PR #4 (Phase 9 implementation) after verifying green GitHub Actions CI on the Unit 8 commits, followed by the separate final project-wide documentation audit when authorized.**
+- **Exact Next Task:** **Owner governance and release review of PR #4 (Phase 9 implementation) after verifying green GitHub Actions CI on the reconciled merge commit, followed by the separate final project-wide documentation audit when authorized.**
