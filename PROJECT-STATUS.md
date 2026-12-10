@@ -238,7 +238,7 @@ Phase 8 implementation and current-head CI verification are complete. The remain
   - `cd adapters/rust-xdr-adapter && cargo fmt --check && cargo check --locked && cargo test --locked`: passed (`9/9`).
   - Historical `go test -race -p 1 ./... -count=1` on `e4e0596` timed out in `cmd/workbench-worker` (`V1_empty_tx_set`, `V1_truncated_257_txs`, `TestWorker_CompareSecurityCannotOverrideNodeOrEnv` at `20.14s`), while isolated `go test -race ./cmd/workbench-worker -count=1` passed (`226.842s`).
 - **CI Status:** No GitHub Actions workflow runs or commit status checks observed on `feat/phase9-operation-conformance`.
-- **Exact Next Task:** **Either retrieve authentic un-normalized `LedgerCloseMeta` captures containing `TransactionMeta` `V0`, `V1`, and `V3` (from an archival `stellar-core` / Galexie / pre-Protocol-23 data-lake source, kept separate from Core-generated test goldens), OR obtain explicit project-owner scope sign-off on Option A in [`docs/validation/unit7-scope-decision.md`](docs/validation/unit7-scope-decision.md) before proceeding to Unit 8.**
+- **Historical Next Task (superseded by Unit 7 completion below):** Previously blocked on authentic `TransactionMetaV3` retrieval and `V0`/`V1` owner scope decision.
 
 
 ### Phase 9 Unit 7 Retrieval Research Update (2026-12-03)
@@ -248,7 +248,7 @@ Phase 8 implementation and current-head CI verification are complete. The remain
 - Captive Core bounded-range retrieval returns full `LedgerCloseMeta` and requires a trusted history archive. CAP-0001 and protocol-era evidence guide V0/V1/V3 candidate ranges; direct XDR inspection remains mandatory.
 - Research documented in `docs/validation/unit7-scope-decision.md`. This was source inspection only: no Core binary was available, no replay was run, no fixture or parity result is claimed.
 - **Captive Core Execution Blocker Check (2026-12-03, post-`f133785`):** Confirmed Captive Core replay cannot execute in this environment: `which stellar-core` returned not found, `find /usr /opt /home -maxdepth 3 -name "*stellar-core*"` found no binary, `apt-cache policy stellar-core` returned `Unable to locate package stellar-core`, and `docker images` contains no `stellar-core` image. Direct inspection of `go-stellar-sdk@v0.9.0/ingest/ledgerbackend/toml.go` (lines 540–645) also confirms that when `EmitVerboseMeta=false`, `EmitUnifiedEvents=false`, and `EmitUnifiedEventsBeforeProtocol22=false`, `EMIT_CLASSIC_EVENTS` and `BACKFILL_STELLAR_ASSET_EVENTS` are omitted unless explicitly set on `CaptiveCoreToml` (`EnableEmitClassicEvents`, `EnableBackfillStellarAssetEvents`) or in a base TOML. No replay was executed and no V0/V1/V3 fixtures were retrieved.
-- **Exact next task:** Execute bounded-range Captive Core retrieval in an environment with a `stellar-core` binary (and trusted full-trust history archive) using the explicit TOML settings above across three eras (pre-CAP-0001 for `V0`, post-CAP-0001/pre-Protocol-20 for `V1`, Protocol 20–22 for `V3`), inspect nested `TransactionMeta` discriminants, filter to `ops-1` bounds, and run `TestWorker_CompareOps1_HistoricalFixtureFromEnv` — OR obtain explicit project-owner scope sign-off on Option A in [`docs/validation/unit7-scope-decision.md`](docs/validation/unit7-scope-decision.md).
+- **Historical next task (superseded by Unit 7 completion below):** Superseded by the owner's `2026-12-09` `V0`/`V1` waiver and completed Pubnet `50496895` `V3` verification.
 
 
 ### Phase 9 Unit 7 Historical Ledger-Header Chain Calibration (2026-12-08)
@@ -302,9 +302,7 @@ Segment 1 output's lowest checkpoint entry was ledger `65824767` with hash `0fc0
 - It does not demonstrate authentic nested `TransactionMetaV0`, `V1`, or `V3` coverage, nor three-adapter `ops-1` parity for those variants.
 - It does not replace the outstanding historical fixture and provenance requirements in this Unit 7 decision package.
 
-**Unit status:** Unit 7 remains **OPEN**. Option A has not been approved. Unit 8 has not started.
-
-**Exact next task:** Continue retrieval work for provenance-backed complete historical `LedgerCloseMeta` captures containing authentic `TransactionMetaV0`, `V1`, and `V3`, using a suitable archival Core/Galexie source and trusted full-trust history archive. Confirm the Captive Core TOML flags and actual nested XDR discriminants, filter captures to the existing `ops-1` limits, and run the existing three-adapter historical parity test. If suitable authentic captures cannot be obtained, present the documented Option A scope waiver for an explicit owner decision. Do not proceed to Unit 8 without that retrieval evidence or explicit scope sign-off.
+**Historical status / next task (superseded by Unit 7 completion below):** Superseded by the `2026-12-09` owner decision and `2026-12-10` Pubnet `50496895` `V3` verification.
 
 
 ### Phase 9 Unit 7 Captive Core Variant-Selection Finding (2026-12-08)
@@ -338,9 +336,7 @@ Segment 1 output's lowest checkpoint entry was ledger `65824767` with hash `0fc0
 - Stage 2 replay for ledgers `20000000` / `25000000` was correctly not repeated after the Core source inspection established that Core 30 emits V2 for pre-Protocol-20 history with the selected backfill settings.
 - No V0/V1/V3 qualifying capture was obtained by this attempt.
 
-**Unit status:** Unit 7 remains **OPEN**. Option A has not been approved. Unit 8 has not started.
-
-**Exact next task:** Stop using Core 30 for V0/V1 retrieval. Investigate whether an identifiable, maintained archival source retains raw complete pre-normalized LCM XDR for V0/V1, or whether a historically appropriate Core release can safely replay bounded ranges against the SDF archive. Separately, broaden the V3 candidate discovery using a non-billing method if available; do not run Hubble BigQuery without a dry-run and explicit cost approval. If no credible source or bounded retrieval route remains, present Option A for explicit owner decision. Do not start Unit 8 without qualifying evidence or owner sign-off.
+**Historical status / next task (superseded by Unit 7 completion below):** Superseded by the `2026-12-09` owner decision and `2026-12-10` Pubnet `50496895` `V3` verification.
 
 
 ### Phase 9 Unit 7 Historical LCM Feasibility Boundary (2026-12-08)
@@ -357,7 +353,7 @@ Segment 1 output's lowest checkpoint entry was ledger `65824767` with hash `0fc0
 
 **Execution status:** The supplied investigation was read-only. It reports no legacy Core builds, no V3 candidate downloads/replay, no BigQuery query, and no repository edits by the local operator. The repository owner has not approved a scope change or waiver.
 
-**Exact next task:** Validate and execute the zero-cost SDF archive candidate-discovery method for Protocols 20–22, without downloading broad history ranges. Establish whether a qualifying <=32-transaction ledger exists. In parallel, obtain explicit owner direction on the V0/V1 scope treatment. Do not start Unit 8.
+**Historical next task (superseded by Unit 7 completion below):** Superseded by the `2026-12-09` owner decision and `2026-12-10` Pubnet `50496895` `V3` verification.
 
 ---
 
@@ -369,4 +365,25 @@ Segment 1 output's lowest checkpoint entry was ledger `65824767` with hash `0fc0
   3. **Proceed with authentic `TransactionMetaV3` complete-`LCM` verification:** Target candidate **Pubnet ledger `50496895`** (Protocol `20`, `26` transactions, `83` operations, checkpoint boundary `50496895 % 64 == 63`; `transactions-0302857f.xdr.gz` `1,602,201` B SHA-256 `d3e5f52713a4f8efc14264db74b8c804003da00d213c84b91bd3ca77ab57d99f`; `ledger-0302857f.xdr.gz` `15,020` B SHA-256 `18397ab48a05f95cbc942d2d8969a693dca4442c3188723f422824465bbb7ddf`).
   4. **Authorize bounded trusted-checkpoint verification for `50496895`:** Authenticate the hash chain downward from verified checkpoint `65759295` to `50496895` (`15,262,400` ledgers / `238,475` checkpoints; estimated `4.2–4.5` hours) in resumable `~1–2M`-ledger segments, validating segment overlap and continuity, and **stop for review before Core replay**.
   5. **Unit 7 Status:** Unit 7 remains **OPEN** until `50496895` checkpoint authentication, conditional Core `30.0.0` non-backfill replay, nested `TransactionMetaV3` + `ops-1` limit verification (`tx_processing <= 32`, `ops <= 200`, `<= 24,576` B), and three-adapter parity all pass. Unit 8 must not begin prematurely.
-- **Exact Next Task:** **Execute the authorized bounded trusted-checkpoint verification from verified checkpoint `65759295` down to `50496895` in resumable `~1–2M`-ledger segments, verify boundary overlap and continuity, preserve logs and verified outputs, and stop for review before single-ledger Core replay.**
+- **Historical next task (completed below):** Executed the authorized bounded trusted-checkpoint verification, Step 5 Core `30.0.0` replay, Core `85` vs. `83` reconciliation, and Step 6 three-adapter parity.
+
+---
+
+### Phase 9 Unit 7 Completion & Technical Verification Closure (2026-12-10 — baseline `0c55b787890cd969801901195a24fb3c4787038a`)
+
+- **Unit 7 Status:** **Technical verification COMPLETE** (pending owner review of this documentation closure). All Unit 7 evidence is consolidated in [`docs/validation/unit7-scope-decision.md`](docs/validation/unit7-scope-decision.md) (Section 11) and [`docs/validation/historical-fixture-inventory.md`](docs/validation/historical-fixture-inventory.md) (Section 7).
+- **Preserved Owner Decisions (`0c55b78`):** Authentic complete-`LedgerCloseMeta` `TransactionMetaV0` and `TransactionMetaV1` coverage remains waived (structurally unemitted by released Stellar Core versions; synthetic `V0`/`V1` tests remain in place), and per-transaction `V0`/`V1` metadata testing remains deferred to a possible future phase.
+- **SCP-Anchored Trusted-Checkpoint Verification (`65890239 → 50496895`, operator-reported & read-only audited):**
+  - `13` continuous `verify-checkpoints` segments chained downward from live SCP anchor `65890239` (`16272b859f204e84de7df493caa6eab354fbf86a23af5ac37c18e2104e459f91`) to target checkpoint **`50496895`** (`3bd69b0d3584f89f1fbc2b676ef7f771ac3e07f610f2206af23ea26bcca44682`), covering `240,522` unique checkpoints (`15,393,408` ledger headers) with `0` verification errors.
+  - Recorded deviations: `MAX_CONCURRENT_SUBPROCESSES=64` on `seg_04`–`seg_10` (not repeated in Step 5), `seg_10/DONE` + `summary.json` wrapper omissions, and overnight host reboot (`2026-12-09` → `2026-12-10`) clearing `/tmp` artifacts (not fabricated or silently recreated).
+- **Step 5: Bounded Non-Backfill Replay & Direct XDR Inspection (`lcm_50496895.xdr`, external to repository):**
+  - Stellar Core `30.0.0` (`0e49751aa9ddf892302cca02cea7f3f5d97df9f1`), `catchup 50496895/1 --trusted-hash 3bd69b0d3584f89f1fbc2b676ef7f771ac3e07f610f2206af23ea26bcca44682`, `EMIT_CLASSIC_EVENTS=false`, `BACKFILL_STELLAR_ASSET_EVENTS=false`, `BACKFILL_RESTORE_META=false`, default concurrency, `DATABASE="sqlite3://:memory:"`, exit `0` (`55:14.63`, peak RSS `2,359,732 KiB`, `0` swaps, `0` Core errors; prior timed-out attempts 1 & 2 preserved in persistent scratch directory).
+  - Raw `lcm_50496895.xdr`: `113,488` B, SHA-256 `cfa5e4011fcfc62b17be8e49053d2ea9aed68f258d1866a8daf2e12cf9a6957f`; Pubnet Protocol `20`; outer `LedgerCloseMetaV1`; **`26` nested `TransactionMetaV3` (`100%`)**; `26` `tx_processing` (`<= 32`); `83` actual operations and `83` `op_result_codes` (`<= 200`); canonical `ops-1` projection `9,479` B (`<= 24,576`); header hash `3bd69b0d3584f89f1fbc2b676ef7f771ac3e07f610f2206af23ea26bcca44682`.
+  - **Core `85` vs. XDR `83` reconciliation:** `81` regular ops + `2` fee-bump inner ops = `83` actual XDR ops/results; Core `FeeBumpTransactionFrame::getNumOperations()` (`src/transactions/FeeBumpTransactionFrame.cpp:643-646`) adds `+1` per fee-bump wrapper per CAP-0015 (`83 + 2 = 85` in `ApplicableTxSetFrame::summary()`, `src/herder/TxSetFrame.cpp:2365, 2379`). No mismatch.
+- **Step 6: Three-Adapter Historical Parity (locally executed, not GitHub Actions CI):**
+  - `WORKBENCH_HISTORICAL_LCM_PATH=.../lcm_50496895.xdr go test -v ./cmd/workbench-worker -run '^TestWorker_CompareOps1_HistoricalFixtureFromEnv$' -count=1`: **PASS** (exit `0`, test `7.79s`, package `12.402s`, `comparison_id=cmp_1cd7f258ef8ef657430e725f43be9d89`, `runs=3`, `field_comparisons=259`, `discrepancies=0`, `projection_sha256=5b8c4a22712361c3f94897da5e030d72321a60f88791c8183a2de6df26a2a665`).
+  - Verified per-adapter breakdown (`workbench-worker compare --operation decode_ledger_operations`, `cmp_1b1706d01dd69b9bea142746a29e41ac`, exit `0`): `go-ingest` (`dev` / `v0.9.0`, bundle `9953fce2395109c42dea07993d1261f7664700276e2d3cdb735fdc560f355615`), `js-xdr` (`0.1.0` / `17.4.0`, bundle `e57dc4cfcf421a290fe71f4e127eab53c74ac617bc69b03c6f97723c8cb1240f`), and `rust-xdr` (`0.1.0` / `30.0.0`, bundle `116c850dff37a56ce9a4354b9295327bc7145004529f00703ee70861e580ba55`), all `completed`/`pass`/`success` with identical canonical `projection_sha256` `5b8c4a22712361c3f94897da5e030d72321a60f88791c8183a2de6df26a2a665` (Step 5's earlier `a8679fa9...` digest was Python sorted-key JSON serialization).
+- **Separate Outstanding Governance / CI Issues (Unresolved — Not Closed by Unit 7):**
+  - Unresolved **PR #2** and **PR #4** governance/CI items remain open as separate outstanding work and are not claimed resolved here.
+  - No GitHub Actions CI run has been observed yet for `feat/phase9-operation-conformance` (verify post-push status separately).
+- **Exact Next Task:** **Await owner review of this Unit 7 closure documentation commit, then begin Phase 9 Unit 8 (next authorized unit; not started). Remaining release gates before Phase 9 merge: Unit 8 completion, green GitHub Actions CI on `feat/phase9-operation-conformance`, and resolution of separate PR #2 and PR #4 governance/CI items.**

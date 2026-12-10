@@ -2,9 +2,9 @@
 
 - **Repository:** `LedgerWorkbench/stellar-integrity-workbench`
 - **Branch:** `feat/phase9-operation-conformance`
-- **Reviewed HEAD:** `cd83a5a758b464d99c5afb52e8db9e079f7c9a4e` (current remote branch HEAD before this documentation research update)
-- **Date:** 2026-12-03
-- **Status:** Unit 7 **OPEN** — Project-owner scope decision required (do not proceed to Unit 8 without explicit sign-off or additional retrieval).
+- **Reviewed HEAD:** `0c55b787890cd969801901195a24fb3c4787038a` (baseline before Unit 7 closure documentation commit)
+- **Date:** 2026-12-10
+- **Status:** Unit 7 technical verification **COMPLETE** (pending owner review of this documentation closure; Unit 8 is the next authorized unit and has **not** started).
 
 ---
 
@@ -335,4 +335,62 @@ The project owner has explicitly approved the following Unit 7 decisions:
    - Direct XDR inspection confirms Protocol `20`, nested `TransactionMetaV3`, `tx_processing <= 32`, total operations `<= 200`, and canonical `ops-1` projection `<= 24,576` bytes.
    - Three-adapter parity (`TestWorker_CompareOps1_HistoricalFixtureFromEnv` across `go-ingest`, `js-xdr`, `rust-xdr`) passes with `0` discrepancies and all evidence is recorded in the repository.
 
-**Exact next task:** Execute the authorized bounded trusted-checkpoint verification from `65759295` down to `50496895` in resumable `~1–2M`-ledger segments, verify boundary continuity, and stop for review before single-ledger Core replay.
+**Superseded next task (completed in Section 11 below):** Executed the authorized bounded trusted-checkpoint verification from `65759295` down to `50496895`, completed Step 5 single-ledger replay and XDR inspection, reconciled the Core `85` vs. `83` operation count, and passed Step 6 three-adapter parity.
+
+---
+
+## 11. Completed Authentic `TransactionMetaV3` Verification & Unit 7 Closure (Pubnet Ledger `50496895`, 2026-12-10)
+
+### 11.1 SCP-Anchored Trusted-Checkpoint Verification (`65890239 → 50496895`) & Recorded Deviations
+
+- **Chain verification (operator-reported, read-only audited and approved by owner):** `13` continuous `stellar-core verify-checkpoints` segments (`3` calibration/initial segments + `10` downward segments `seg_01`–`seg_10`) chained downward from the live SCP-authenticated trust anchor ledger `65890239` (hash `16272b859f204e84de7df493caa6eab354fbf86a23af5ac37c18e2104e459f91`) to target checkpoint ledger **`50496895`** (authenticated hash **`3bd69b0d3584f89f1fbc2b676ef7f771ac3e07f610f2206af23ea26bcca44682`**), covering `240,522` unique checkpoints (`15,393,408` ledger headers) with `0` verification errors and exact boundary sequence/hash continuity across all adjacent segments.
+- **Recorded deviations and artifact-retention notes (disclosed without concealment):**
+  1. Segments `seg_04`–`seg_10` executed with `MAX_CONCURRENT_SUBPROCESSES=64` (execution deviation approved for throughput; not repeated in Step 5).
+  2. In `seg_10`, the wrapper script omitted `seg_10/DONE` and the `seg_10` entry in `summary.json` after two transient `FT SCV 1` `History ERROR` lines, while `seg_10/verified.json` and Core's own verification completed with exit `0` and passed the read-only continuity audit.
+  3. An overnight host reboot (`2026-12-09` → `2026-12-10`) cleared `/tmp`, removing `/tmp/unit7_v3_auth/` (including `seg_10/verified.json`) and earlier `/tmp` replay attempts. Those cleared `/tmp` files were not fabricated or silently recreated.
+
+### 11.2 Step 5: Bounded Non-Backfill Core `30.0.0` Replay & Direct XDR Verification
+
+- **Core binary & trust enforcement:** `/usr/bin/stellar-core` `30.0.0` (source commit `0e49751aa9ddf892302cca02cea7f3f5d97df9f1`, protocol `30`). Direct source inspection confirmed `--trusted-hash` (`src/main/CommandLine.cpp:477-513`) populates the identical `CatchupConfiguration({ledger, hash}, count, mode)` pair as `--trusted-checkpoint-hashes` (`src/main/CommandLine.cpp:834-867`), enforced by `VerifyLedgerChainWork::verifyLastLedgerInCheckpoint` (`src/catchup/VerifyLedgerChainWork.cpp:61-85, 401`, aborting with `VERIFY_STATUS_ERR_BAD_HASH` on mismatch).
+- **Replay configuration & execution (external persistent scratch dir, outside repo):**
+  - Command: `stellar-core catchup 50496895/1 --trusted-hash 3bd69b0d3584f89f1fbc2b676ef7f771ac3e07f610f2206af23ea26bcca44682 --metadata-output-stream .../meta_stream.xdr --output-file .../catchup_info.json`
+  - Inspected `replay.cfg` (`1,682` B, SHA-256 `cbdd5e2f9d749c9d3cf46d2418e053dd2bb464c5dd279bde03d0c770ffb05c53`): `EMIT_CLASSIC_EVENTS = false`, `BACKFILL_STELLAR_ASSET_EVENTS = false`, `BACKFILL_RESTORE_META = false`, default concurrency (`MAX_CONCURRENT_SUBPROCESSES` unset).
+  - Attempts 1 (`3600s` timeout at `20/21` buckets) and 2 (`7200s` timeout at `82%` of on-disk SQLite `Bucket-apply` after all `21/21` buckets / `9.69 GB` verified with `0` errors) were preserved in `attempt1_timeout_3600s/` and `attempt2_timeout_7200s/`. Attempt 3 reused Attempt 2's 21 Core-verified SDF buckets (re-verified by Core against ledger `50496831`'s bucket list hash and `--trusted-hash`) with `DATABASE = "sqlite3://:memory:"`, completing in `55:14.63` (peak RSS `2,359,732 KiB`, `0` swaps, `0` Core errors, exit `0`).
+- **Verified raw `LedgerCloseMeta` (`lcm_50496895.xdr`, external to repository):**
+  - Raw XDR size: **`113,488` bytes**
+  - Raw XDR SHA-256: **`cfa5e4011fcfc62b17be8e49053d2ea9aed68f258d1866a8daf2e12cf9a6957f`**
+  - Network / Ledger / Protocol: Pubnet (`Public Global Stellar Network ; September 2015`) / **`50496895`** / **Protocol `20`** (`closeTime: 1708677675`)
+  - Header hash (entry & recomputed SHA-256): **`3bd69b0d3584f89f1fbc2b676ef7f771ac3e07f610f2206af23ea26bcca44682`** (exact match to authenticated checkpoint and `catchup_info.json`)
+  - Outer variant: **`LedgerCloseMetaV1`** (`V1`)
+  - Nested `TransactionMeta`: **`26` `TransactionMetaV3` records (`100%`)**, zero `V4` normalization
+  - `tx_processing`: **`26`** (`<= 32` — PASS)
+  - Actual operations & operation results: **`83`** (`<= 200` — PASS)
+  - Canonical `ops-1` projection size: **`9,479` bytes** (`<= 24,576` — PASS)
+
+### 11.3 Core `85` vs. XDR `83` Operation-Count Reconciliation (No Mismatch)
+
+Direct inspection of Core `30.0.0` (`0e49751aa9ddf892302cca02cea7f3f5d97df9f1`) and `lcm_50496895.xdr` reconciled the Core log line `discounted txs:26, ops:85` against the `83` XDR operations and `83` `op_result_codes`:
+- **Regular `ENVELOPE_TYPE_TX` envelopes (`24`):** `81` actual XDR operations (`TransactionFrame::getNumOperations()`, `src/transactions/TransactionFrame.cpp:242-247` → `81`).
+- **Fee-bump `ENVELOPE_TYPE_TX_FEE_BUMP` envelopes (`2`, phase `0` component `0` indices `9` and `21`):** `1` inner operation each (`2` inner operations total). Per CAP-0015 fee/resource accounting, `FeeBumpTransactionFrame::getNumOperations()` (`src/transactions/FeeBumpTransactionFrame.cpp:643-646`) returns `mInnerTx->getNumOperations() + 1`, adding `1` wrapper accounting unit per fee-bump transaction (`2 + 2 = 4`).
+- `ApplicableTxSetFrame::summary()` (`src/herder/TxSetFrame.cpp:2342-2391`, line `2365` & `2379`) sums `tx->getNumOperations()`, logging `81 + 4 = 85`.
+- Actual XDR operations, LCM `tx_processing` operation results (`tx_processing[3]` `TxFeeBumpInnerSuccess`/`TxSuccess` with `1` op result; `tx_processing[24]` `TxFeeBumpInnerFailed`/`TxFailed` with `1` op result; `24` regular txs with `81` op results), and the `ops-1` projection (`internal/adapter/goingest/op_projection.go:168-185`) all count **`83`** actual operations. **No mismatch exists.**
+
+### 11.4 Step 6: Three-Adapter Historical Parity (`lcm_50496895.xdr`)
+
+- **Repository test:** `TestWorker_CompareOps1_HistoricalFixtureFromEnv` in [`cmd/workbench-worker/op_compare_test.go`](../../cmd/workbench-worker/op_compare_test.go) (`lines 260–314`), invoked with `WORKBENCH_HISTORICAL_LCM_PATH=.../lcm_50496895.xdr`.
+- **Result:** Exit code **`0`**, test duration **`7.79s`** (package **`12.402s`**), `comparison_id=cmp_1cd7f258ef8ef657430e725f43be9d89`, **`3` adapters**, **`259` field comparisons**, **`0` discrepancies**, canonical `ops-1` `projection_sha256` = **`5b8c4a22712361c3f94897da5e030d72321a60f88791c8183a2de6df26a2a665`**.
+- **Per-adapter execution results (verified via `workbench-worker compare --operation decode_ledger_operations --timeout-ms 60000 --json`, exit `0`, `comparison_id: cmp_1b1706d01dd69b9bea142746a29e41ac`, `status: "match"`, `259` field comparisons, `0` discrepancies):**
+
+| Adapter ID | Adapter Version | SDK Version | Run State / Outcome | Execution / Decode | Canonical `ops-1` `projection_sha256` | `bundle_manifest_sha256` |
+|---|---|---|---|---|---|---|
+| `go-ingest` | `dev` | `v0.9.0` | `completed` / `pass` | `completed` / `success` | `5b8c4a22712361c3f94897da5e030d72321a60f88791c8183a2de6df26a2a665` | `9953fce2395109c42dea07993d1261f7664700276e2d3cdb735fdc560f355615` |
+| `js-xdr` | `0.1.0` | `17.4.0` | `completed` / `pass` | `completed` / `success` | `5b8c4a22712361c3f94897da5e030d72321a60f88791c8183a2de6df26a2a665` | `e57dc4cfcf421a290fe71f4e127eab53c74ac617bc69b03c6f97723c8cb1240f` |
+| `rust-xdr` | `0.1.0` | `30.0.0` | `completed` / `pass` | `completed` / `success` | `5b8c4a22712361c3f94897da5e030d72321a60f88791c8183a2de6df26a2a665` | `116c850dff37a56ce9a4354b9295327bc7145004529f00703ee70861e580ba55` |
+
+- **Step 5 vs. Step 6 hash note:** The earlier Step 5 digest `a8679fa9248300c5f6787f5e11406b1d7ee8d3f5e3da7a3cd34b095903a6a902` (`9,479` B) was produced by an ad-hoc Python `json.dumps(..., sort_keys=True)` check over the JSON object, whereas **`5b8c4a22712361c3f94897da5e030d72321a60f88791c8183a2de6df26a2a665`** (`9,479` B) is the authoritative workbench `CanonicalOperationProjectionJSON` serialization (Go struct field order) and matches identically across all three adapters.
+
+### 11.5 Closure Status & Preserved Owner Waivers
+
+- **Preserved owner waivers (Section 10):** Authentic complete-`LedgerCloseMeta` `TransactionMetaV0` and `TransactionMetaV1` coverage remains waived (structurally unemitted by released Stellar Core versions; covered by synthetic tests), and per-transaction `V0`/`V1` metadata testing remains deferred to a possible future phase.
+- **Unit 7 technical verification status:** **COMPLETE** (pending owner review of this documentation closure).
+- **Next authorized unit:** **Phase 9 Unit 8** (not started). Unresolved PR #2 and PR #4 governance/CI items remain separate outstanding work.
