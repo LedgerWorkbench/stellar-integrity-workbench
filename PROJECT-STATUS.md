@@ -1,7 +1,7 @@
 # Project Status: Stellar Integrity Workbench
 
 **Repository:** `LedgerWorkbench/stellar-integrity-workbench`
-**Current `main` HEAD:** `cf5b462ee7ad5a0734a180b43a06c9931f56cb7f` (PR #9 merged; prior PR #8 merge commit: `a77f95e7c5066f6539e9291259d6dfb34f9fca4f`)
+**Current `main` HEAD:** `61d6cf8db6461ff7d7b8df702ecdd83eceaba279` (PR #10 merged; prior PR #9 merge commit: `cf5b462ee7ad5a0734a180b43a06c9931f56cb7f`)
 **Phase 9 Integration Baseline (`main`, PR #4 Merged):** `ccbd60eb91f2f70017a5044b2f464e08455bef43`
 **Phase 6 Baseline (`feat/core-engine-foundation`):** `620d8f3c0a627f693060d97a523cc27575ef5c6a` (unchanged)
 **Phase 7 Baseline (`feat/js-adapter-conformance`):** `41d59c8d497de65ef502a98fd34c2d4c65c9c628` (unchanged)
@@ -489,13 +489,32 @@ Segment 1 output's lowest checkpoint entry was ledger `65824767` with hash `0fc0
 
 ---
 
-### Post-Phase-9 Documentation — Unit C: README Redesign (2026-12-11, branch `docs/unit-c-readme-redesign`)
+### Post-Phase-9 Documentation — Unit C: README Redesign (2026-12-11 — MERGED via PR #10)
 
-- **Starting `main` SHA:** `cf5b462ee7ad5a0734a180b43a06c9931f56cb7f` (PR #9 merged).
-- **Unit C Status:** **COMPLETE** on `docs/unit-c-readme-redesign` (PR open, awaiting owner review/merge).
+- **Merge Commit on `main`:** `61d6cf8db6461ff7d7b8df702ecdd83eceaba279` (starting `main` SHA: `cf5b462ee7ad5a0734a180b43a06c9931f56cb7f`; [PR #10](https://github.com/LedgerWorkbench/stellar-integrity-workbench/pull/10) **MERGED**).
+- **GitHub Actions CI Verification:** `Core Engine CI` run #53 (`48729091425`, `push` on `main`, `61d6cf8d`, `https://github.com/LedgerWorkbench/stellar-integrity-workbench/actions/runs/48729091425`) **`completed` / `success`**.
+- **Unit C Status:** **COMPLETE & MERGED** into `main`.
 - **Changes Made:**
   - Redesigned [`README.md`](README.md) with verified `Core Engine CI` and `Apache-2.0` badges, clear scope boundaries, 3-adapter capability matrix (`go-ingest`, `js-xdr`, `rust-xdr`, `v1` & `ops-1`), Mermaid architecture overview, repository structure, verified installation/build/CLI usage/test commands, grouped documentation index, security model & isolation limits, explicit known limitations (external fixtures, Pubnet vs. Testnet distinction, owner-approved `TransactionMetaV0`/`V1` complete-LCM waiver), contributing, licence, and project status sections.
   - Reconciled `PROJECT-STATUS.md` for PR #9 merge (`cf5b462e`, CI run #51 `48727111821`).
-- **Remaining Planned Workstream (Not Started):**
-  - **Unit D — mdBook & GitHub Pages:** Not started (proceeds after Unit C PR review/merge; Pages remains disabled).
-- **Exact Next Task:** **Owner review and merge of the Unit C README redesign PR (`docs/unit-c-readme-redesign`), followed by Unit D (mdBook & GitHub Pages) on a fresh branch from the latest `main`.**
+
+---
+
+### Post-Phase-9 Documentation — Unit D: mdBook & GitHub Pages (2026-12-11, branch `docs/unit-d-mdbook-pages`)
+
+- **Starting `main` SHA:** `61d6cf8db6461ff7d7b8df702ecdd83eceaba279` (PR #10 merged).
+- **Unit D Status:** **COMPLETE** on `docs/unit-d-mdbook-pages` (PR open, awaiting owner review/merge; GitHub Pages remains disabled).
+- **Changes Made:**
+  - Added [`book.toml`](book.toml) (`src = "docs"`, `build-dir = "book"`, `create-missing = false`; `book/` already excluded in `.gitignore`).
+  - Added [`docs/introduction.md`](docs/introduction.md) as the book landing page linking to canonical repository root files (`README.md`, `ARCHITECTURE.md`, `SECURITY.md`, `CONTRIBUTING.md`, `PROJECT-STATUS.md`, `CHANGELOG.md`, `LICENSE`) without duplicating them.
+  - Added [`docs/SUMMARY.md`](docs/SUMMARY.md) indexing all `21` existing `docs/**/*.md` pages under *Architecture*, *Architecture Decision Records*, *Policies & Governance*, and *Validation & Provenance* with zero empty chapters.
+  - Added [`.github/workflows/docs.yml`](.github/workflows/docs.yml) (`Documentation (mdBook)`): pinned `mdBook v0.5.4` verified by SHA-256 (`3f28de05dafca9d0f2eab99c662116b0e37b89b1d96a08f8f430b9eeae958cd7`), SHA-pinned official actions (`actions/checkout` `v7.0.1`, `actions/configure-pages` `v6.0.0`, `actions/upload-pages-artifact` `v5.0.0`, `actions/deploy-pages` `v5.0.1`), least-privilege top-level `permissions: contents: read` with `pages: write` and `id-token: write` scoped strictly to the `deploy` job; `pull_request` runs build and validate only and never deploy.
+- **Local Verification Results (not GitHub Actions CI):**
+  - Local `mdbook build` (`mdbook v0.5.4`): exit `0`, zero warnings/errors, `57` generated files including `book/index.html`; `book/` ignored by `git status`.
+  - Clean-checkout `mdbook build` in temporary clone (`/tmp/unitd_mdbook_clean`, subsequently removed): exit `0`, `57` files, `book/index.html` present, `git status --short` clean.
+  - `SUMMARY.md` completeness & relative link check: `21/21` `docs/**/*.md` files indexed, `0` missing, `0` broken targets.
+  - Workflow YAML parse (`yaml.safe_load`): valid (`Documentation (mdBook)`, jobs `build`, `deploy`).
+- **GitHub Pages Status & Manual Owner Action Required:**
+  - GitHub Pages is currently **disabled** (`has_pages: false`). The documentation site is **not live** yet.
+  - After merging the Unit D PR, the repository owner must enable GitHub Pages in repository settings (`Settings → Pages → Build and deployment → Source: GitHub Actions`) for deployment on `main` to publish the site.
+- **Exact Next Task:** **Owner review and merge of the Unit D mdBook & GitHub Pages PR (`docs/unit-d-mdbook-pages`), followed by owner enablement of GitHub Pages (Source: GitHub Actions) in repository settings if publishing is desired.**
