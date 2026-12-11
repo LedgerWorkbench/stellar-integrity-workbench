@@ -1,6 +1,7 @@
 # Stellar Integrity Workbench
 
 [![Core Engine CI](https://github.com/LedgerWorkbench/stellar-integrity-workbench/actions/workflows/core-ci.yml/badge.svg?branch=main)](https://github.com/LedgerWorkbench/stellar-integrity-workbench/actions/workflows/core-ci.yml)
+[![Documentation](https://github.com/LedgerWorkbench/stellar-integrity-workbench/actions/workflows/docs.yml/badge.svg?branch=main)](https://ledgerworkbench.github.io/stellar-integrity-workbench/)
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](LICENSE)
 
 **Stellar Integrity Workbench** is a local-first cross-SDK conformance and regression replay workbench for already-produced Stellar `LedgerCloseMeta` XDR data.
@@ -302,4 +303,4 @@ Licensed under the **Apache License, Version 2.0** ([`LICENSE`](LICENSE)). Third
 
 ## Project Status
 
-Phases 6, 7, 8, and 9 (Units 0–8), Unit A (repository hygiene), Unit B1 (`Apache-2.0` licensing), and Unit B2 (governance audit) are complete and merged into `main`. See [`PROJECT-STATUS.md`](PROJECT-STATUS.md) and [`CHANGELOG.md`](CHANGELOG.md) for detailed history, commit SHAs, CI evidence, and remaining planned work.
+Phases 6, 7, 8, and 9 (Units 0–8), Units A–D (repository hygiene, licensing, governance audit, README redesign, and mdBook/GitHub Pages documentation) are complete and merged into `main`. The documentation site is published at [ledgerworkbench.github.io/stellar-integrity-workbench](https://ledgerworkbench.github.io/stellar-integrity-workbench/). See [`PROJECT-STATUS.md`](PROJECT-STATUS.md) and [`CHANGELOG.md`](CHANGELOG.md) for detailed history, commit SHAs, CI evidence, and remaining planned work.
