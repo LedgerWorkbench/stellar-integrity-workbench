@@ -1,4 +1,4 @@
-# Phase 9 Unit 1: Historical Pubnet XDR Fixture Inventory & Direct Verification
+# Historical XDR Fixture Inventory & Direct Verification (Phase 9)
 
 This document records the reproducible retrieval, provenance, SHA-256 integrity, direct XDR feature inspection, three-SDK decoding verification, and six-dimensional evidence matrix for historical Stellar Public Network (`pubnet`) `LedgerCloseMeta` fixtures under ADR-003.
 

@@ -1,5 +1,7 @@
 # Core Engine Architecture (Phase 6)
 
+> **Historical Architecture Snapshot:** This document records the Phase 6 Core Engine baseline (Units 1–10, Go-only `go-ingest` adapter) and is preserved for historical reference. For the current multi-adapter architecture (`go-ingest`, `js-xdr`, `rust-xdr`, `v1`, and `ops-1`), see [`ARCHITECTURE.md`](../../ARCHITECTURE.md) and [`adapter-compatibility.md`](adapter-compatibility.md).
+
 **Status:** Phase 6 Core Engine (Units 1–10) implemented; future adapters and hosted services deferred
 
 ## 1. Implemented Components

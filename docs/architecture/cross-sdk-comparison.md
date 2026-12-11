@@ -27,14 +27,17 @@ When `workbench-worker compare` runs (defaulting to `go-ingest,js-xdr,rust-xdr`,
 
 ## 3. Comparison Status & Exit Code Mapping
 
+When `workbench-worker compare` runs across the selected allowlisted adapters (2–8 adapters; default: all 3 registered adapters `go-ingest,js-xdr,rust-xdr`):
+
 | Comparison Status | Condition | Exit Code |
 |---|---|---:|
-| `match` | Both adapters completed with valid projections and zero discrepancies | `0` |
-| `mismatch` | Both adapters completed with valid projections and one or more field discrepancies | `4` |
-| `inconclusive` | Both adapters completed with exit `0`, but at least one `semantic_projection` was `null` | `6` |
-| `failed` | At least one adapter failed execution, decoding, projection validation, or bundle persistence | `3` (or `7` if cancelled) |
+| `match` | All selected adapters completed with valid projections and zero discrepancies | `0` |
+| `mismatch` | All selected adapters completed with valid projections and one or more field discrepancies | `4` |
+| `inconclusive` | All selected adapters completed with exit `0`, but at least one `semantic_projection` was `null` | `6` |
+| `failed` | At least one selected adapter failed execution, decoding, projection validation, or bundle persistence | `3` (or `7` if cancelled) |
 
 ## 4. Scope & Limitations
 
-- Cross-SDK comparison covers `LedgerSemanticProjection` v1 fields only; non-projected raw XDR fields (e.g., individual operation bodies, ledger entry changes, fee details) are outside v1 projection scope.
+- **`decode_ledger_meta` (`v1`, default):** Compares `LedgerSemanticProjection` v1 fields (header metadata, transaction counts, and up to 256 ordered transaction hashes) only.
+- **`decode_ledger_operations` (`ops-1`, opt-in):** Compares bounded `OperationSemanticProjection` fields (ledger metadata, complete `tx_set_summary`, ordered `tx_processing` up to 32 entries, and ordered `op_result_codes` up to 200 total operations within 24,576 serialized bytes) without silent truncation. Non-projected raw XDR fields (such as full operation bodies, `MuxedAccount` values, and `LedgerEntryChange` trees) remain outside `ops-1` scope, and Protocol v1 does not pass a `network_passphrase` to correlate `tx_set` envelopes with `tx_processing` entries.
 - `js-xdr` is registered in `NewProductionRegistry` only with a trusted `node` binary path and the repository-owned `adapters/js-xdr-adapter/src/index.js` script path; CLI flags and manifests cannot override executable, script, or environment variables.
