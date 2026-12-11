@@ -1,7 +1,7 @@
 # Project Status: Stellar Integrity Workbench
 
 **Repository:** `LedgerWorkbench/stellar-integrity-workbench`
-**Current `main` HEAD:** `c498e871e717bec03b22cd1466e995b8151a5f60` (PR #7 merged; prior PR #6 merge commit: `b381e3999509d1b8504a3adc7be99497cf2bcd69`)
+**Current `main` HEAD:** `a77f95e7c5066f6539e9291259d6dfb34f9fca4f` (PR #8 merged; prior PR #7 merge commit: `c498e871e717bec03b22cd1466e995b8151a5f60`)
 **Phase 9 Integration Baseline (`main`, PR #4 Merged):** `ccbd60eb91f2f70017a5044b2f464e08455bef43`
 **Phase 6 Baseline (`feat/core-engine-foundation`):** `620d8f3c0a627f693060d97a523cc27575ef5c6a` (unchanged)
 **Phase 7 Baseline (`feat/js-adapter-conformance`):** `41d59c8d497de65ef502a98fd34c2d4c65c9c628` (unchanged)
@@ -461,27 +461,32 @@ Segment 1 output's lowest checkpoint entry was ledger `65824767` with hash `0fc0
 
 ---
 
-### Post-Phase-9 Governance & Licensing — Unit B1 (2026-12-11, branch `docs/unit-b1-apache-licensing`)
+### Post-Phase-9 Governance & Licensing — Unit B1 (2026-12-11 — MERGED via PR #8)
 
-- **Starting `main` SHA:** `c498e871e717bec03b22cd1466e995b8151a5f60` (PR #7 merged).
+- **Merge Commit on `main`:** `a77f95e7c5066f6539e9291259d6dfb34f9fca4f` (starting `main` SHA: `c498e871e717bec03b22cd1466e995b8151a5f60`; feature commit `ceb48f126d76e95eb23cfb9205a5ba59f534a61e`; [PR #8](https://github.com/LedgerWorkbench/stellar-integrity-workbench/pull/8) **MERGED** `2026-12-11T04:16:53Z`).
+- **GitHub Actions CI Verification:** `Core Engine CI` run #47 (`48689072386`, `pull_request`, `ceb48f12`, `1m31s`) and run #48 (`48712041738`, `push` on `main`, `a77f95e7`, `https://github.com/LedgerWorkbench/stellar-integrity-workbench/actions/runs/48712041738`) both **`completed` / `success`**. GitHub now detects `Apache License 2.0` (`spdx_id: Apache-2.0`).
 - **Approved Owner Decision:** Owner explicitly approved **Apache License 2.0** (`Apache-2.0`) as the repository-wide project license.
 - **Completed Unit B1 Changes:**
   - Added canonical, unmodified Apache License 2.0 text at root [`LICENSE`](LICENSE) (`202` lines, `11,358` bytes, SHA-256 `cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30`, no invented copyright holder or year).
   - Preserved `license = "Apache-2.0"` in `adapters/rust-xdr-adapter/Cargo.toml` and added `"license": "Apache-2.0"` to `adapters/js-xdr-adapter/package.json` (preserving `"private": true`, `package-lock.json`, and all third-party dependency licenses untouched).
-  - Audited all tracked Markdown and config files (`README.md`, `CONTRIBUTING.md`, `docs/`, configs) and confirmed zero contradictory project-license claims (external AWS Public Blockchain `MIT-0` dataset references remain clearly scoped to dataset provenance).
+  - Audited all tracked Markdown and config files and confirmed zero contradictory project-license claims (external AWS Public Blockchain `MIT-0` dataset references remain clearly scoped to dataset provenance).
   - Reconciled `PROJECT-STATUS.md` for PR #7 merge (`c498e871e717bec03b22cd1466e995b8151a5f60`, CI run #46 `48686895969`).
 - **Local Verification Results (not GitHub Actions CI):**
-  - `git diff --check`: clean.
-  - `(cd adapters/js-xdr-adapter && npm ci && npm run check && npm test)`: `11/11` passed (`0` failed, `0` skipped).
-  - `(cd adapters/rust-xdr-adapter && cargo fmt --check && cargo check --locked && cargo test --locked)`: `9/9` passed (`0` failed).
-  - `gofmt -l .` (`0` unformatted), `go vet ./...` (pass). Zero implementation source files or dependency versions changed.
-- **Read-Only GitHub Governance Findings (Unchanged in Unit B1; Remaining Unit B2 Scope):**
-  - `main` branch protection: not enabled (`404 Branch not protected`); repository rulesets: `[]` (none).
-  - Exact CI status check name on `main`: `Go Core Verification`.
-  - Repository metadata: `description: null`, `homepage: null`, `topics: []`, `has_wiki: true`, `has_pages: false`.
-  - Contributor templates & conduct: no `.github/ISSUE_TEMPLATE/`, no `.github/PULL_REQUEST_TEMPLATE.md`, no `CODE_OF_CONDUCT.md`.
-- **Remaining Audit Workstreams (Not Implemented in Unit B1):**
-  - **Unit B2 — Governance Settings & Templates (pending owner decisions/execution):** `main` branch protection requiring `Go Core Verification`, GitHub repository `description`/`topics`/unused Wiki setting, `.github/` issue & PR templates, and optional `CODE_OF_CONDUCT.md`.
-  - **Unit C — README Redesign:** Not started.
-  - **Unit D — mdBook & GitHub Pages:** Not started (Pages not enabled).
-- **Exact Next Task:** **Owner review and merge of the Unit B1 PR (`docs/unit-b1-apache-licensing`) after verifying green GitHub Actions CI, followed by owner-approved Unit B2 governance settings/templates, then Units C (README redesign) and D (mdBook) as separate logical PRs.**
+  - `git diff --check` (clean), Markdown link check (`57/57` valid), JS `npm ci && npm run check && npm test` (`11/11` passed), Rust `cargo fmt --check && cargo check --locked && cargo test --locked` (`9/9` passed), `gofmt -l .` (`0` unformatted), `go vet ./...` (pass). Zero implementation source files or dependency versions changed.
+
+---
+
+### Post-Phase-9 Governance Audit — Unit B2 (2026-12-11, branch `docs/unit-b2-governance-audit`)
+
+- **Starting `main` SHA:** `a77f95e7c5066f6539e9291259d6dfb34f9fca4f` (PR #8 merged).
+- **Unit B2 Status:** **COMPLETE (read-only audit)** on `docs/unit-b2-governance-audit` (PR open, awaiting owner review/merge; zero GitHub settings changed).
+- **Deliverable:** Added [`docs/governance/governance-audit.md`](docs/governance/governance-audit.md) documenting live GitHub REST API findings for `main` branch protection (`404 Branch not protected`, `rulesets: []`, exact CI check name `Go Core Verification`), repository metadata (`visibility: public`, `license: Apache-2.0`, `description: null`, `topics: []`, `has_wiki: true`, `has_discussions: false`, `has_pages: false`, `delete_branch_on_merge: false`), and in-repo governance files (`SECURITY.md`, `CONTRIBUTING.md`, `LICENSE` present; no `.github/` templates or `CODE_OF_CONDUCT.md`), with severity-rated recommendations (`G-1`..`G-6`).
+- **Unresolved Owner Decisions (Required Before Applying Governance Settings/Templates):**
+  1. `main` branch protection / ruleset configuration (PRs required, check `Go Core Verification`, force-push/deletion block, approval count / admin bypass).
+  2. Repository description, topics, disabling unused Wiki, and optional `delete_branch_on_merge`.
+  3. Whether to add `.github/` issue/PR templates and `CODE_OF_CONDUCT.md`.
+- **Remaining Planned Workstreams (Not Started):**
+  - **Unit C — README Redesign:** Not started (proceeds after Unit B2 PR review/merge).
+  - **Unit D — mdBook & GitHub Pages:** Not started (proceeds after Unit C review/merge; Pages remains disabled).
+  - **Unit E — Final Repository & Release-Readiness Audit:** Not started (proceeds after Units B, C, and D are merged).
+- **Exact Next Task:** **Owner review and merge of the Unit B2 governance-audit PR (`docs/unit-b2-governance-audit`) and decisions on G-1..G-5, then proceed to Unit C (README redesign) on a fresh branch from `main`.**
