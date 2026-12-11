@@ -1,7 +1,7 @@
 # Project Status: Stellar Integrity Workbench
 
 **Repository:** `LedgerWorkbench/stellar-integrity-workbench`
-**Current `main` HEAD:** `a77f95e7c5066f6539e9291259d6dfb34f9fca4f` (PR #8 merged; prior PR #7 merge commit: `c498e871e717bec03b22cd1466e995b8151a5f60`)
+**Current `main` HEAD:** `cf5b462ee7ad5a0734a180b43a06c9931f56cb7f` (PR #9 merged; prior PR #8 merge commit: `a77f95e7c5066f6539e9291259d6dfb34f9fca4f`)
 **Phase 9 Integration Baseline (`main`, PR #4 Merged):** `ccbd60eb91f2f70017a5044b2f464e08455bef43`
 **Phase 6 Baseline (`feat/core-engine-foundation`):** `620d8f3c0a627f693060d97a523cc27575ef5c6a` (unchanged)
 **Phase 7 Baseline (`feat/js-adapter-conformance`):** `41d59c8d497de65ef502a98fd34c2d4c65c9c628` (unchanged)
@@ -476,16 +476,26 @@ Segment 1 output's lowest checkpoint entry was ledger `65824767` with hash `0fc0
 
 ---
 
-### Post-Phase-9 Governance Audit — Unit B2 (2026-12-11, branch `docs/unit-b2-governance-audit`)
+### Post-Phase-9 Governance Audit — Unit B2 (2026-12-11 — MERGED via PR #9)
 
-- **Starting `main` SHA:** `a77f95e7c5066f6539e9291259d6dfb34f9fca4f` (PR #8 merged).
-- **Unit B2 Status:** **COMPLETE (read-only audit)** on `docs/unit-b2-governance-audit` (PR open, awaiting owner review/merge; zero GitHub settings changed).
-- **Deliverable:** Added [`docs/governance/governance-audit.md`](docs/governance/governance-audit.md) documenting live GitHub REST API findings for `main` branch protection (`404 Branch not protected`, `rulesets: []`, exact CI check name `Go Core Verification`), repository metadata (`visibility: public`, `license: Apache-2.0`, `description: null`, `topics: []`, `has_wiki: true`, `has_discussions: false`, `has_pages: false`, `delete_branch_on_merge: false`), and in-repo governance files (`SECURITY.md`, `CONTRIBUTING.md`, `LICENSE` present; no `.github/` templates or `CODE_OF_CONDUCT.md`), with severity-rated recommendations (`G-1`..`G-6`).
+- **Merge Commit on `main`:** `cf5b462ee7ad5a0734a180b43a06c9931f56cb7f` (starting `main` SHA: `a77f95e7c5066f6539e9291259d6dfb34f9fca4f`; feature commits `694a7716` & `444b3297`; [PR #9](https://github.com/LedgerWorkbench/stellar-integrity-workbench/pull/9) **MERGED** `2026-12-11T06:17:11Z`).
+- **GitHub Actions CI Verification:** `Core Engine CI` run #50 (`48726608356`, `pull_request`, `444b3297`, `1m31s`) and run #51 (`48727111821`, `push` on `main`, `cf5b462e`, `https://github.com/LedgerWorkbench/stellar-integrity-workbench/actions/runs/48727111821`) both **`completed` / `success`**.
+- **Unit B2 Status:** **COMPLETE & MERGED** into `main` (read-only audit; zero GitHub settings changed).
+- **Deliverable:** Added [`docs/governance/governance-audit.md`](docs/governance/governance-audit.md) documenting live GitHub REST API findings (`main` branch protection `404`, `rulesets: []`, exact CI check name `Go Core Verification`, repository metadata, and missing `.github/` templates / `CODE_OF_CONDUCT.md`) with severity-rated recommendations (`G-1`..`G-6`).
 - **Unresolved Owner Decisions (Required Before Applying Governance Settings/Templates):**
   1. `main` branch protection / ruleset configuration (PRs required, check `Go Core Verification`, force-push/deletion block, approval count / admin bypass).
   2. Repository description, topics, disabling unused Wiki, and optional `delete_branch_on_merge`.
   3. Whether to add `.github/` issue/PR templates and `CODE_OF_CONDUCT.md`.
-- **Remaining Planned Workstreams (Not Started):**
-  - **Unit C — README Redesign:** Not started (proceeds after PR #9 review/merge).
-  - **Unit D — mdBook & GitHub Pages:** Not started (proceeds after Unit C review/merge; Pages remains disabled).
-- **Exact Next Task:** **Owner review and merge of PR #9, followed by Unit C on a fresh branch from the latest `main`.**
+
+---
+
+### Post-Phase-9 Documentation — Unit C: README Redesign (2026-12-11, branch `docs/unit-c-readme-redesign`)
+
+- **Starting `main` SHA:** `cf5b462ee7ad5a0734a180b43a06c9931f56cb7f` (PR #9 merged).
+- **Unit C Status:** **COMPLETE** on `docs/unit-c-readme-redesign` (PR open, awaiting owner review/merge).
+- **Changes Made:**
+  - Redesigned [`README.md`](README.md) with verified `Core Engine CI` and `Apache-2.0` badges, clear scope boundaries, 3-adapter capability matrix (`go-ingest`, `js-xdr`, `rust-xdr`, `v1` & `ops-1`), Mermaid architecture overview, repository structure, verified installation/build/CLI usage/test commands, grouped documentation index, security model & isolation limits, explicit known limitations (external fixtures, Pubnet vs. Testnet distinction, owner-approved `TransactionMetaV0`/`V1` complete-LCM waiver), contributing, licence, and project status sections.
+  - Reconciled `PROJECT-STATUS.md` for PR #9 merge (`cf5b462e`, CI run #51 `48727111821`).
+- **Remaining Planned Workstream (Not Started):**
+  - **Unit D — mdBook & GitHub Pages:** Not started (proceeds after Unit C PR review/merge; Pages remains disabled).
+- **Exact Next Task:** **Owner review and merge of the Unit C README redesign PR (`docs/unit-c-readme-redesign`), followed by Unit D (mdBook & GitHub Pages) on a fresh branch from the latest `main`.**
