@@ -1,7 +1,7 @@
 # Project Status: Stellar Integrity Workbench
 
 **Repository:** `LedgerWorkbench/stellar-integrity-workbench`
-**Current `main` HEAD at this status update's base:** `a5a980c8d30423a26f35518ea525470d33cc9307` (PR #14 merged; PR #13 merge commit: `7a09595f712a57c941cd341f9585efba3b9064f3`)
+**Current `main` HEAD at this status update's base:** `1a4b2ff8af18d08363ac848abb8c6aaa5df6f338` (PR #15 merged; PR #14 merge commit: `a5a980c8d30423a26f35518ea525470d33cc9307`)
 **Phase 9 Integration Baseline (`main`, PR #4 Merged):** `ccbd60eb91f2f70017a5044b2f464e08455bef43`
 **Phase 6 Baseline (`feat/core-engine-foundation`):** `620d8f3c0a627f693060d97a523cc27575ef5c6a` (unchanged)
 **Phase 7 Baseline (`feat/js-adapter-conformance`):** `41d59c8d497de65ef502a98fd34c2d4c65c9c628` (unchanged)
@@ -565,4 +565,22 @@ Segment 1 output's lowest checkpoint entry was ledger `65824767` with hash `0fc0
   - `Documentation (mdBook)` run #5 (`48737550632`, `push`): **`completed` / `success`**.
 - **Repository state:** GitHub `refs/heads/main` independently verified at `a5a980c8d30423a26f35518ea525470d33cc9307`; PR #14 state `closed`, `merged: true`.
 - **GitHub Pages deployment:** Documentation workflow run #5 (`48737550632`) completed successfully; both `Build mdBook` and `Deploy to GitHub Pages` jobs completed with `success`.
-- **Exact Next Approved Task:** No further implementation phase or feature is approved. Preserve the completed baseline; begin new engineering work only after explicit owner authorization and an approved scope/acceptance criteria.
+- **Post-PR-14 Status Reconciliation:** Merged via [PR #15](https://github.com/LedgerWorkbench/stellar-integrity-workbench/pull/15) (`1a4b2ff8af18d08363ac848abb8c6aaa5df6f338`).
+
+---
+
+### ADR-003 Evidence Reconciliation — Issue #16 (2026-12-11, branch `docs/reconcile-adr-003-evidence`)
+
+- **Starting `main` SHA:** `1a4b2ff8af18d08363ac848abb8c6aaa5df6f338` (PR #15 merged).
+- **Tracked Issue:** [#16](https://github.com/LedgerWorkbench/stellar-integrity-workbench/issues/16) (`Reconcile ADR-003 historical evidence matrix with the completed Phase 9 implementation`).
+- **Changes Made (Documentation Only):**
+  - Reconciled [`docs/architecture/adr-003-historical-protocol-regression-and-operation-level-conformance.md`](docs/architecture/adr-003-historical-protocol-regression-and-operation-level-conformance.md) Section 2, Section 7, Section 8.1 (six-dimension historical evidence matrix and Ledger `65695102` note), Section 11 (Unit 2 calibrated `ops-1` limits: `32` `tx_processing`, `200` ops, `24,576` B), Section 17.2 (as-built gate status), Section 18 (resolved design-time open questions), and Section 19 (references) against `docs/validation/historical-fixture-inventory.md`, `docs/validation/unit7-scope-decision.md`, and `docs/architecture/operation-projection-ops1.md`.
+  - Preserved all accepted design-time architecture decisions, dated chronology, Pubnet vs. Testnet distinctions, outer `LedgerCloseMeta` vs. nested `TransactionMeta` distinctions, operator-reported vs. independently reproduced evidence provenance, external fixture storage policy, and the owner-approved `TransactionMetaV0`/`V1` complete-LCM waiver (`2026-12-09`).
+- **Local Verification Results (not GitHub Actions CI):**
+  - `mdbook build` (`mdbook v0.5.4`): exit `0`, zero warnings/errors, `book/index.html` generated (`book/` removed afterward).
+  - Markdown link & consistency checks across modified files: PASS.
+  - `git diff --check`: clean. Zero implementation files modified.
+- **Unresolved Issues / Preserved Limitations:**
+  - Issue #16 remains open until this PR is reviewed and merged.
+  - All documented Phase 9 limitations remain unchanged (external historical fixtures, owner-approved complete-LCM `TransactionMetaV0`/`V1` waiver with deferred per-transaction alternative, Pubnet vs. Testnet Op `25`/`26` scope, and operator-reported SCP checkpoint verification with temporary-artifact loss).
+- **Exact Next Task:** **Owner review and merge of the Issue #16 ADR-003 reconciliation PR (`docs/reconcile-adr-003-evidence`).**
