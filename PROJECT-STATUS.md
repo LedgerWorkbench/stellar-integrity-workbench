@@ -1,7 +1,7 @@
 # Project Status: Stellar Integrity Workbench
 
 **Repository:** `LedgerWorkbench/stellar-integrity-workbench`
-**Current `main` HEAD at this status update's base:** `3d41b0e4b2f26be5c709d43fdc28a58faa8fad5d` (PR #27 merged; PR #26 merge commit: `f9b8d85fb40fe10dfe864c5a179f6bd6c73fd5d1`; PR #25 merge commit: `3be42b5bd7141c56a679e90613d79406fea581e5`; PR #24 merge commit: `4071cdf946b3f1020986c44819584d36dd88d3bc`)
+**Current `main` HEAD at this status update's base:** `15e016eb2368f8a2134f6d589ce6cc1f9547d88d` (PR #28 merged; PR #27 merge commit: `3d41b0e4b2f26be5c709d43fdc28a58faa8fad5d`; PR #26 merge commit: `f9b8d85fb40fe10dfe864c5a179f6bd6c73fd5d1`; PR #25 merge commit: `3be42b5bd7141c56a679e90613d79406fea581e5`; PR #24 merge commit: `4071cdf946b3f1020986c44819584d36dd88d3bc`)
 **Phase 9 Integration Baseline (`main`, PR #4 Merged):** `ccbd60eb91f2f70017a5044b2f464e08455bef43`
 **Phase 6 Baseline (`feat/core-engine-foundation`):** `620d8f3c0a627f693060d97a523cc27575ef5c6a` (unchanged)
 **Phase 7 Baseline (`feat/js-adapter-conformance`):** `41d59c8d497de65ef502a98fd34c2d4c65c9c628` (unchanged)
@@ -665,7 +665,7 @@ Segment 1 output's lowest checkpoint entry was ledger `65824767` with hash `0fc0
 - **Scope:** documentation-only update to `PROJECT-STATUS.md`; one file changed, 70 additions and one deletion. It records the current status reconciliation and bounded Playbook v2.1 audit.
 - **Post-merge verification:** Core Engine CI run **#72** (`48746604422`) was observed as `in_progress` immediately after merge. No success/failure result is recorded here until GitHub reports a completed conclusion.
 - **Repository baseline:** GitHub's recent commit listing identifies `f9b8d85fb40fe10dfe864c5a179f6bd6c73fd5d1` as the latest commit on the repository at this reconciliation.
-- **Exact next recommended task remains:** prepare the bounded documentation-only evidence-completion package (comparator assessment, dependency review record, and claim-to-evidence ledger). This is a recommendation only; obtain explicit owner authorization before starting that separate work unit.
+- **Completed next task:** the bounded evidence-completion package was prepared, reviewed and merged as PR #28. See the section below.
 
 
 ---
@@ -681,11 +681,25 @@ Segment 1 output's lowest checkpoint entry was ledger `65824767` with hash `0fc0
 - **Verification boundary:** Documentation/evidence review only. No source code, dependency versions, security configuration, rulesets, issue state or deployment settings changed. No new test pass is claimed.
 - **CI context:** PR #27 Core Engine CI run #73 (`48746763755`) completed successfully. Post-merge Core Engine CI run #74 (`48747140509`) was observed `in_progress`; record its final result only after GitHub reports a completed conclusion.
 - **Unresolved:** Full Go/npm/Cargo vulnerability scans; current GitHub security-alert state; independent security audit; independent review enforcement; final release-readiness review/freeze.
-- **Exact next task:** Owner review of the evidence-completion package PR. Do not merge without explicit owner authorization. Any remediation from a future full dependency scan requires separate scope and approval.
+- **Next task after PR #28:** complete a full, version-aware dependency vulnerability scan across Go, npm and Cargo, preserving machine-readable results and exact tool/data-source versions. This is separate from the documentation package; do not change dependencies or CI until findings are triaged and separately approved.
 
 
 ### Subsequent CI Reconciliation — 2026-12-11
 
 - **Core Engine CI run #74** (`48747140509`) for PR #27 merge commit `3d41b0e4b2f26be5c709d43fdc28a58faa8fad5d`: **completed / success**.
 - This result became available after the evidence-completion package commit was prepared. It supersedes the earlier observation that run #74 was still in progress.
-- This CI result verifies the PR #27 merge commit, not the new evidence-completion branch. The new branch must pass its own PR checks before merge.
+- This CI result verifies the PR #27 merge commit, not the evidence-completion branch.
+
+
+---
+
+## PR #28 Merge Reconciliation — 2026-12-11
+
+- **PR #28:** [Document comparator, dependency and claim evidence](https://github.com/LedgerWorkbench/stellar-integrity-workbench/pull/28) — **MERGED** at `2026-12-11T08:49:07Z`.
+- **Merge commit / current `main` baseline:** `15e016eb2368f8a2134f6d589ce6cc1f9547d88d`.
+- **Feature commits:** `371110690fef89581a55fc7d8c7a82e2d19ce5cd` (evidence package) and `9ea3b54125894aba30e218cf9f6d6589f6c54995` (status reconciliation).
+- **Files:** `docs/governance/evidence-completion-2026-12-11.md`, `docs/SUMMARY.md`, and `PROJECT-STATUS.md`.
+- **PR verification:** Core Engine CI run #75 (`48747823243`) completed successfully. This is the PR verification result.
+- **Post-merge workflows:** Core Engine CI run #76 (`48748272300`) and Documentation workflow run #9 (`48748272212`) were observed in progress at this reconciliation. Record final outcomes only after GitHub reports completion.
+- **Next task:** perform a full, version-aware dependency vulnerability scan across Go, npm and Cargo. Capture machine-readable outputs, tool versions, exact commit, scan timestamp and exit status; triage each finding. This scan is read-only. Any dependency remediation, CI integration, security-setting changes or Dependabot configuration requires separate owner approval.
+- **Unresolved:** independent security audit; independent review enforcement; final release-readiness review/freeze.
