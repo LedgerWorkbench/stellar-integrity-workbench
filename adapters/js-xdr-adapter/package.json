@@ -2,6 +2,7 @@
   "name": "@ledgerworkbench/js-xdr-adapter",
   "version": "0.1.0",
   "private": true,
+  "license": "Apache-2.0",
   "description": "Stellar Integrity Workbench JavaScript XDR adapter using @stellar/stellar-sdk v17.4.0",
   "type": "module",
   "main": "src/index.js",

@@ -1,7 +1,7 @@
 # Project Status: Stellar Integrity Workbench
 
 **Repository:** `LedgerWorkbench/stellar-integrity-workbench`
-**Current `main` HEAD:** `b381e3999509d1b8504a3adc7be99497cf2bcd69` (PR #6 merged; prior PR #5 merge commit: `03a45341015cfdb6acac0dc1fd2149d2ddba8a29`)
+**Current `main` HEAD:** `c498e871e717bec03b22cd1466e995b8151a5f60` (PR #7 merged; prior PR #6 merge commit: `b381e3999509d1b8504a3adc7be99497cf2bcd69`)
 **Phase 9 Integration Baseline (`main`, PR #4 Merged):** `ccbd60eb91f2f70017a5044b2f464e08455bef43`
 **Phase 6 Baseline (`feat/core-engine-foundation`):** `620d8f3c0a627f693060d97a523cc27575ef5c6a` (unchanged)
 **Phase 7 Baseline (`feat/js-adapter-conformance`):** `41d59c8d497de65ef502a98fd34c2d4c65c9c628` (unchanged)
@@ -432,14 +432,15 @@ Segment 1 output's lowest checkpoint entry was ledger `65824767` with hash `0fc0
   - **PR #2 (`MERGED` at `819f596b5af23253417b931457ae2efd18e2c165`):** `docs/adr-003-historical-operation-conformance` → `main` (`https://github.com/LedgerWorkbench/stellar-integrity-workbench/pull/2`) — ADR-003 merged into `main`.
   - **PR #4 (`MERGED` at `ccbd60eb91f2f70017a5044b2f464e08455bef43`, `2026-12-10T23:15:07Z`):** `feat/phase9-operation-conformance` → `main` (`https://github.com/LedgerWorkbench/stellar-integrity-workbench/pull/4`) — Phase 9 Units 0–8 integrated into `main` with green `Core Engine CI` run `48670531959` (#38).
   - **PR #5 (`MERGED` at `03a45341015cfdb6acac0dc1fd2149d2ddba8a29`, `2026-12-10T23:47:10Z`):** `docs/post-merge-status-changelog-reconciliation` → `main` (`https://github.com/LedgerWorkbench/stellar-integrity-workbench/pull/5`; feature commit `ce95a9c2a2576c9541c9776b706cb7702b1c8c8e`) — post-merge status, changelog, and architecture reconciliation merged into `main` with green `Core Engine CI` run `48675681719` (#41, `https://github.com/LedgerWorkbench/stellar-integrity-workbench/actions/runs/48675681719`).
-  - **PR #6 (`MERGED` at `b381e3999509d1b8504a3adc7be99497cf2bcd69`, `2026-12-10T23:58:33Z`):** `docs/post-pr5-status-reconciliation` → `main` (`https://github.com/LedgerWorkbench/stellar-integrity-workbench/pull/6`; feature commit `66f6aa8c15e33d806de301c28c9efa6b6d1a49f2`) — post-PR-5 status reconciliation merged into `main`.
+  - **PR #6 (`MERGED` at `b381e3999509d1b8504a3adc7be99497cf2bcd69`, `2026-12-10T23:58:33Z`):** `docs/post-pr5-status-reconciliation` → `main` (`https://github.com/LedgerWorkbench/stellar-integrity-workbench/pull/6`; feature commit `66f6aa8c15e33d806de301c28c9efa6b6d1a49f2`) — post-PR-5 status reconciliation merged into `main` (`Core Engine CI` run #43 `48677367232` `success`).
+  - **PR #7 (`MERGED` at `c498e871e717bec03b22cd1466e995b8151a5f60`, `2026-12-11T01:03:06Z`):** `docs/unit-a-repository-hygiene` → `main` (`https://github.com/LedgerWorkbench/stellar-integrity-workbench/pull/7`) — Unit A repository hygiene and stale architecture corrections merged into `main` with green `Core Engine CI` run `48686895969` (#46, `push` on `main`, `https://github.com/LedgerWorkbench/stellar-integrity-workbench/actions/runs/48686895969`).
 
 ---
 
-### Post-Phase-9 Hygiene & Documentation Audit — Unit A (2026-12-11, branch `docs/unit-a-repository-hygiene`)
+### Post-Phase-9 Hygiene & Documentation Audit — Unit A (2026-12-11 — MERGED via PR #7)
 
-- **Starting `main` SHA:** `b381e3999509d1b8504a3adc7be99497cf2bcd69` (unchanged; [PR #7](https://github.com/LedgerWorkbench/stellar-integrity-workbench/pull/7) remains open and unmerged).
-- **Unit A Status:** **COMPLETE** on `docs/unit-a-repository-hygiene` (PR #7 open, awaiting owner merge approval).
+- **Merge Commit on `main`:** `c498e871e717bec03b22cd1466e995b8151a5f60` (starting `main` SHA: `b381e3999509d1b8504a3adc7be99497cf2bcd69`; [PR #7](https://github.com/LedgerWorkbench/stellar-integrity-workbench/pull/7) **MERGED** `2026-12-11T01:03:06Z`).
+- **Unit A Status:** **COMPLETE & MERGED** into `main`.
 - **Completed Logical Units & Commit SHAs:**
   1. **A1 (`89793c6`):** `docs/architecture/adapter-protocol.md` — documented `decode_ledger_meta` (default) and `decode_ledger_operations` (`ops-1`, linked to `operation-projection-ops1.md`), all 3 production adapters, and removed obsolete pre-Unit-5 text.
   2. **A2 (`1e2ac39`):** `docs/architecture/cross-sdk-comparison.md` — replaced two-adapter wording with selected adapter set (2–8, default 3) and distinguished `v1` vs. `ops-1` comparison scopes.
@@ -453,10 +454,34 @@ Segment 1 output's lowest checkpoint entry was ledger `65824767` with hash `0fc0
   - Workflow YAML parse (`yaml.safe_load`): valid (`Core Engine CI`, job `go-core`).
   - Relative Markdown link, anchor, and duplicate-heading audit across all `28` Markdown files: `111` links, `0` broken links, `0` broken anchors, `0` duplicate headings.
   - `gofmt -l .` (`0` unformatted), `go vet ./...` (pass), JS `npm run check && npm test` (`11/11` pass), Rust `cargo fmt --check && cargo check --locked && cargo test --locked` (`9/9` pass). Zero source implementation files modified.
-- **GitHub Actions CI Verification (PR #7):**
-  - `Core Engine CI` run **`48685195548`** (run **#44**, `pull_request` on `docs/unit-a-repository-hygiene`, head `13c2d8ef7b0606f9b25d8537df441ad41238b483`, `https://github.com/LedgerWorkbench/stellar-integrity-workbench/actions/runs/48685195548`): **`completed` / `success`** (`3m11s`, all 13 verification steps passed, `0` Node.js 20 deprecation annotations).
-- **Remaining Audit Workstreams (Not Implemented in Unit A):**
-  - **Unit B — Governance & Licensing (pending owner decisions):** Root `LICENSE` selection and subpackage alignment (`Cargo.toml` / `package.json`), `main` branch protection and required checks, GitHub repository `description`/`topics`/unused Wiki setting, optional `CODE_OF_CONDUCT.md`, and `.github/` issue/PR templates.
+- **GitHub Actions CI Verification (PR #7 & `main`):**
+  - `Core Engine CI` run **`48685195548`** (run **#44**, `pull_request`, `13c2d8ef`): `completed` / `success` (`3m11s`, all 13 steps passed, `0` Node.js 20 deprecation annotations).
+  - `Core Engine CI` run **`48686411386`** (run **#45**, `pull_request`, `481c7acb`): `completed` / `success` (`1m27s`, all 13 steps passed, `0` annotations).
+  - `Core Engine CI` run **`48686895969`** (run **#46**, `push` on `main`, `c498e871e717bec03b22cd1466e995b8151a5f60`, `https://github.com/LedgerWorkbench/stellar-integrity-workbench/actions/runs/48686895969`): **`completed` / `success`**.
+
+---
+
+### Post-Phase-9 Governance & Licensing — Unit B1 (2026-12-11, branch `docs/unit-b1-apache-licensing`)
+
+- **Starting `main` SHA:** `c498e871e717bec03b22cd1466e995b8151a5f60` (PR #7 merged).
+- **Approved Owner Decision:** Owner explicitly approved **Apache License 2.0** (`Apache-2.0`) as the repository-wide project license.
+- **Completed Unit B1 Changes:**
+  - Added canonical, unmodified Apache License 2.0 text at root [`LICENSE`](LICENSE) (`202` lines, `11,358` bytes, SHA-256 `cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30`, no invented copyright holder or year).
+  - Preserved `license = "Apache-2.0"` in `adapters/rust-xdr-adapter/Cargo.toml` and added `"license": "Apache-2.0"` to `adapters/js-xdr-adapter/package.json` (preserving `"private": true`, `package-lock.json`, and all third-party dependency licenses untouched).
+  - Audited all tracked Markdown and config files (`README.md`, `CONTRIBUTING.md`, `docs/`, configs) and confirmed zero contradictory project-license claims (external AWS Public Blockchain `MIT-0` dataset references remain clearly scoped to dataset provenance).
+  - Reconciled `PROJECT-STATUS.md` for PR #7 merge (`c498e871e717bec03b22cd1466e995b8151a5f60`, CI run #46 `48686895969`).
+- **Local Verification Results (not GitHub Actions CI):**
+  - `git diff --check`: clean.
+  - `(cd adapters/js-xdr-adapter && npm ci && npm run check && npm test)`: `11/11` passed (`0` failed, `0` skipped).
+  - `(cd adapters/rust-xdr-adapter && cargo fmt --check && cargo check --locked && cargo test --locked)`: `9/9` passed (`0` failed).
+  - `gofmt -l .` (`0` unformatted), `go vet ./...` (pass). Zero implementation source files or dependency versions changed.
+- **Read-Only GitHub Governance Findings (Unchanged in Unit B1; Remaining Unit B2 Scope):**
+  - `main` branch protection: not enabled (`404 Branch not protected`); repository rulesets: `[]` (none).
+  - Exact CI status check name on `main`: `Go Core Verification`.
+  - Repository metadata: `description: null`, `homepage: null`, `topics: []`, `has_wiki: true`, `has_pages: false`.
+  - Contributor templates & conduct: no `.github/ISSUE_TEMPLATE/`, no `.github/PULL_REQUEST_TEMPLATE.md`, no `CODE_OF_CONDUCT.md`.
+- **Remaining Audit Workstreams (Not Implemented in Unit B1):**
+  - **Unit B2 — Governance Settings & Templates (pending owner decisions/execution):** `main` branch protection requiring `Go Core Verification`, GitHub repository `description`/`topics`/unused Wiki setting, `.github/` issue & PR templates, and optional `CODE_OF_CONDUCT.md`.
   - **Unit C — README Redesign:** Not started.
   - **Unit D — mdBook & GitHub Pages:** Not started (Pages not enabled).
-- **Exact Next Task:** **Owner review and merge of the Unit A PR (`docs/unit-a-repository-hygiene`) after verifying green GitHub Actions CI, together with explicit owner decisions on Unit B (root license, `main` branch protection, and GitHub repository metadata) before starting Units B, C, and D as separate logical PRs.**
+- **Exact Next Task:** **Owner review and merge of the Unit B1 PR (`docs/unit-b1-apache-licensing`) after verifying green GitHub Actions CI, followed by owner-approved Unit B2 governance settings/templates, then Units C (README redesign) and D (mdBook) as separate logical PRs.**
