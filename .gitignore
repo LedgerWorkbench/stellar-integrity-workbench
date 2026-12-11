@@ -1,9 +1,22 @@
 # Build artifacts
+bin/
+artifacts/
 workbench-worker
 go-ingest-adapter
 /rust-xdr-adapter
 target/
 *.exe
+
+# Local historical XDR captures (kept external to Git)
+*.xdr
+*.xdr.zst
+*.xdr.gz
+
+# Local environment secrets
+.env
+
+# Documentation build output (mdBook)
+book/
 
 # Test binaries and coverage
 *.test
