@@ -1,7 +1,7 @@
 # Project Status: Stellar Integrity Workbench
 
 **Repository:** `LedgerWorkbench/stellar-integrity-workbench`
-**Current `main` HEAD at this status update's base:** `b76b362a3435893ecd9fc3ba90b95fae2bf0620a` (PR #12 merged; PR #11 merge commit: `a54b3e41d07b9834ca98a8e34738f6a4ddeabefd`)
+**Current `main` HEAD at this status update's base:** `7a09595f712a57c941cd341f9585efba3b9064f3` (PR #13 merged; PR #12 merge commit: `b76b362a3435893ecd9fc3ba90b95fae2bf0620a`)
 **Phase 9 Integration Baseline (`main`, PR #4 Merged):** `ccbd60eb91f2f70017a5044b2f464e08455bef43`
 **Phase 6 Baseline (`feat/core-engine-foundation`):** `620d8f3c0a627f693060d97a523cc27575ef5c6a` (unchanged)
 **Phase 7 Baseline (`feat/js-adapter-conformance`):** `41d59c8d497de65ef502a98fd34c2d4c65c9c628` (unchanged)
@@ -520,9 +520,13 @@ Segment 1 output's lowest checkpoint entry was ledger `65824767` with hash `0fc0
 
 ---
 
-### Post-Phase-9 Governance Implementation — Unit B2 Follow-Up (2026-12-11, branch `docs/unit-b2-community-health`)
+### Post-Phase-9 Governance Implementation — Unit B2 Follow-Up (2026-12-11 — MERGED via PR #13)
 
-- **Starting `main` SHA:** `b76b362a3435893ecd9fc3ba90b95fae2bf0620a` (PR #12 merged).
+- **Merge Commit on `main`:** `7a09595f712a57c941cd341f9585efba3b9064f3` (starting `main` SHA: `b76b362a3435893ecd9fc3ba90b95fae2bf0620a`; feature commits `c05dd9cca444e00c86c4f2c36971f109e7455ddb` and `d7a9891461dcae5e1cf929134ea9d1c4f0bf541c`; [PR #13](https://github.com/LedgerWorkbench/stellar-integrity-workbench/pull/13) **MERGED**).
+- **Unit B2 Follow-Up Status:** **COMPLETE & MERGED** into `main` (GitHub Community Profile health: `100%`; remote PR branch automatically deleted by `delete_branch_on_merge: true`).
+- **GitHub Actions CI Verification:**
+  - `Core Engine CI` run #58 (`48733506269`, `pull_request`, `d7a98914`, `https://github.com/LedgerWorkbench/stellar-integrity-workbench/actions/runs/48733506269`): **`completed` / `success`**.
+  - `Core Engine CI` run #59 (`48734225670`, `push` on `main`, `7a09595f712a57c941cd341f9585efba3b9064f3`, `https://github.com/LedgerWorkbench/stellar-integrity-workbench/actions/runs/48734225670`): **`completed` / `success`**.
 - **Applied GitHub Repository Settings & Ruleset (Owner-Approved, Verified via GitHub REST API):**
   - **`main` Branch Ruleset (`Protect main`, ID `29261518`, `enforcement: active`, `refs/heads/main`):**
     - Blocks branch deletion (`deletion`) and force-pushes (`non_fast_forward`).
@@ -531,7 +535,7 @@ Segment 1 output's lowest checkpoint entry was ledger `65824767` with hash `0fc0
     - Retains Repository Admin bypass (`actor_id: 5`, `actor_type: RepositoryRole`, `bypass_mode: always`).
   - **Repository Metadata:** Description set to `"Local-first cross-SDK conformance and regression replay workbench for Stellar LedgerCloseMeta XDR."`; topics set to `stellar`, `xdr`, `conformance`, `go`, `rust`, `nodejs`.
   - **Repository Settings:** Unused Wiki disabled (`has_wiki: false`); automatic branch deletion after PR merge enabled (`delete_branch_on_merge: true`). Unrelated settings left untouched.
-- **Community Health Files Added (Commit `c05dd9cca444e00c86c4f2c36971f109e7455ddb`):**
+- **Community Health Files Merged (Commit `c05dd9cca444e00c86c4f2c36971f109e7455ddb`):**
   - [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md) — Contributor Covenant v2.1 aligned with `SECURITY.md` and `LedgerWorkbench` maintainer contact.
   - [`.github/PULL_REQUEST_TEMPLATE.md`](.github/PULL_REQUEST_TEMPLATE.md) — Lightweight PR template aligned with `CONTRIBUTING.md` validation commands and security boundaries.
   - [`.github/ISSUE_TEMPLATE/config.yml`](.github/ISSUE_TEMPLATE/config.yml) — Routes security vulnerability reports to GitHub Security Advisories per `SECURITY.md`.
@@ -541,7 +545,10 @@ Segment 1 output's lowest checkpoint entry was ledger `65824767` with hash `0fc0
   - YAML validation of `.github/ISSUE_TEMPLATE/config.yml` and issue template frontmatter: PASS.
   - Relative Markdown link check across all new files: PASS.
   - `git diff --check`: clean. Zero implementation files modified.
-- **Remaining Governance Limitations:**
-  - `required_approving_review_count` is intentionally `0` while operating as a sole maintainer; raise to `>= 1` when additional maintainers join.
-  - `CODE_OF_CONDUCT.md` directs conduct reports to `LedgerWorkbench` maintainers on GitHub (`https://github.com/LedgerWorkbench`) because no dedicated project email address is configured.
-- **Exact Next Task:** **Owner review and merge of the Unit B2 community health files PR (`docs/unit-b2-community-health`).**
+- **Current Reconciled Program State:**
+  - All approved implementation phases (**Phases 6–9**, including Phase 9 Units 0–8) and post-phase governance/documentation workstreams (**Units A, B1, B2, C, and D**, plus PR #12 and PR #13) are **complete and merged into `main`**.
+  - Published documentation site verified live at [https://ledgerworkbench.github.io/stellar-integrity-workbench/](https://ledgerworkbench.github.io/stellar-integrity-workbench/).
+- **Remaining Limitations:**
+  - Technical/isolation boundaries remain as documented in Section 5, `SECURITY.md`, and `docs/validation/unit7-scope-decision.md` (no independent security audit, no OS container/cgroup/network-namespace isolation, external historical fixtures, passphrase-free `ops-1` boundary, and owner-approved `TransactionMetaV0`/`V1` complete-LCM waiver).
+  - Governance limitations: `required_approving_review_count` is intentionally `0` while operating as a sole maintainer (raise to `>= 1` when additional maintainers join); `CODE_OF_CONDUCT.md` directs conduct reports to `LedgerWorkbench` maintainers on GitHub (`https://github.com/LedgerWorkbench`) because no dedicated project email address is configured.
+- **Exact Next Approved Task:** **No additional implementation phases or units are currently approved. Review and merge this final documentation reconciliation pull request (`docs/final-status-and-readme-review`); any future work requires explicit owner authorization.**
