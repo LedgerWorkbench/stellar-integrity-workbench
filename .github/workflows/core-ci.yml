@@ -95,8 +95,7 @@ jobs:
           echo "${MDBOOK_SHA256}  ${RUNNER_TEMP}/${MDBOOK_ARCHIVE}" | sha256sum -c -
           tar -xzf "${RUNNER_TEMP}/${MDBOOK_ARCHIVE}" -C "${RUNNER_TEMP}" mdbook
           chmod +x "${RUNNER_TEMP}/mdbook"
-          echo "${RUNNER_TEMP}" >> "${GITHUB_PATH}"
           rm -f "${RUNNER_TEMP}/${MDBOOK_ARCHIVE}"
-          mdbook --version
-          mdbook build
+          "${RUNNER_TEMP}/mdbook" --version
+          "${RUNNER_TEMP}/mdbook" build
           test -f book/index.html
