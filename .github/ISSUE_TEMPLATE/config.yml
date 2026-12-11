@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Report a Security Vulnerability
+    url: https://github.com/LedgerWorkbench/stellar-integrity-workbench/security/advisories/new
+    about: Please do not report security vulnerabilities in public issues. Use GitHub Security Advisories as documented in SECURITY.md.
