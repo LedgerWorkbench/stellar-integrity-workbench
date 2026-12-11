@@ -1,0 +1,16 @@
+[book]
+title = "Stellar Integrity Workbench"
+description = "Cross-SDK Stellar LedgerCloseMeta conformance and integrity verification documentation."
+authors = ["LedgerWorkbench"]
+language = "en"
+src = "docs"
+
+[build]
+build-dir = "book"
+create-missing = false
+
+[output.html]
+default-theme = "light"
+preferred-dark-theme = "navy"
+git-repository-url = "https://github.com/LedgerWorkbench/stellar-integrity-workbench"
+edit-url-template = "https://github.com/LedgerWorkbench/stellar-integrity-workbench/edit/main/{path}"

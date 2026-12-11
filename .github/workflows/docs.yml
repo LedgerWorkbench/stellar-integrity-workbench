@@ -1,0 +1,81 @@
+name: Documentation (mdBook)
+
+on:
+  push:
+    branches: ["main"]
+    paths:
+      - "docs/**"
+      - "book.toml"
+      - ".github/workflows/docs.yml"
+  pull_request:
+    branches: ["main"]
+    paths:
+      - "docs/**"
+      - "book.toml"
+      - ".github/workflows/docs.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.event_name == 'pull_request' && format('docs-pr-{0}', github.event.pull_request.number) || 'pages' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    name: Build mdBook
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install verified mdBook v0.5.4
+        shell: bash
+        run: |
+          set -euo pipefail
+          MDBOOK_VERSION="0.5.4"
+          MDBOOK_ARCHIVE="mdbook-v${MDBOOK_VERSION}-x86_64-unknown-linux-gnu.tar.gz"
+          MDBOOK_SHA256="3f28de05dafca9d0f2eab99c662116b0e37b89b1d96a08f8f430b9eeae958cd7"
+          curl -fsSL "https://github.com/rust-lang/mdBook/releases/download/v${MDBOOK_VERSION}/${MDBOOK_ARCHIVE}" -o "${RUNNER_TEMP}/${MDBOOK_ARCHIVE}"
+          echo "${MDBOOK_SHA256}  ${RUNNER_TEMP}/${MDBOOK_ARCHIVE}" | sha256sum -c -
+          tar -xzf "${RUNNER_TEMP}/${MDBOOK_ARCHIVE}" -C "${RUNNER_TEMP}" mdbook
+          chmod +x "${RUNNER_TEMP}/mdbook"
+          echo "${RUNNER_TEMP}" >> "${GITHUB_PATH}"
+          rm -f "${RUNNER_TEMP}/${MDBOOK_ARCHIVE}"
+
+      - name: Build documentation book
+        shell: bash
+        run: |
+          set -euo pipefail
+          mdbook --version
+          mdbook build
+          test -f book/index.html
+
+      - name: Setup GitHub Pages
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
+
+      - name: Upload Pages artifact
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: book
+
+  deploy:
+    name: Deploy to GitHub Pages
+    needs: build
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
