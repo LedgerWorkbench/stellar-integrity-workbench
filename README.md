@@ -137,8 +137,7 @@ curl -fsSL -o FC159281--65695102.xdr.zst \
   https://aws-public-blockchain.s3.amazonaws.com/v1.1/stellar/ledgers/pubnet/FC160BFF--65664000-65727999/FC159281--65695102.xdr.zst
 zstd -d -f FC159281--65695102.xdr.zst -o FC159281--65695102.xdr
 
-# 2. Extract standalone LedgerCloseMeta XDR (refuses to overwrite existing output)
-rm -f lcm_65695102.xdr
+# 2. Extract standalone LedgerCloseMeta XDR (uses O_EXCL and refuses to overwrite an existing file)
 go run ./tools/extract-ledger-meta \
   --input FC159281--65695102.xdr \
   --ledger 65695102 \
