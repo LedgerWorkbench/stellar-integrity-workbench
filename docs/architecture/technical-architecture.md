@@ -1,5 +1,7 @@
 # Stellar Integrity Workbench
 
+> **Historical Architecture Snapshot:** This document is the pre-implementation Phase 5 Technical Architecture Specification preserved for design provenance. For the current implemented architecture and verified adapter matrix, see [`ARCHITECTURE.md`](../../ARCHITECTURE.md) and [`adapter-compatibility.md`](adapter-compatibility.md).
+
 ## Phase 5: Technical Architecture Specification
 
 **Status:** Proposed architecture, subject to implementation proof  
