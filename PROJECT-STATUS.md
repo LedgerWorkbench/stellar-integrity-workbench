@@ -438,8 +438,8 @@ Segment 1 output's lowest checkpoint entry was ledger `65824767` with hash `0fc0
 
 ### Post-Phase-9 Hygiene & Documentation Audit — Unit A (2026-12-11, branch `docs/unit-a-repository-hygiene`)
 
-- **Starting `main` SHA:** `b381e3999509d1b8504a3adc7be99497cf2bcd69` (this branch is a PR branch targeting `main`, not yet merged).
-- **Unit A Status:** **COMPLETE** on `docs/unit-a-repository-hygiene` (pending PR review and CI verification).
+- **Starting `main` SHA:** `b381e3999509d1b8504a3adc7be99497cf2bcd69` (unchanged; [PR #7](https://github.com/LedgerWorkbench/stellar-integrity-workbench/pull/7) remains open and unmerged).
+- **Unit A Status:** **COMPLETE** on `docs/unit-a-repository-hygiene` (PR #7 open, awaiting owner merge approval).
 - **Completed Logical Units & Commit SHAs:**
   1. **A1 (`89793c6`):** `docs/architecture/adapter-protocol.md` — documented `decode_ledger_meta` (default) and `decode_ledger_operations` (`ops-1`, linked to `operation-projection-ops1.md`), all 3 production adapters, and removed obsolete pre-Unit-5 text.
   2. **A2 (`1e2ac39`):** `docs/architecture/cross-sdk-comparison.md` — replaced two-adapter wording with selected adapter set (2–8, default 3) and distinguished `v1` vs. `ops-1` comparison scopes.
@@ -453,6 +453,8 @@ Segment 1 output's lowest checkpoint entry was ledger `65824767` with hash `0fc0
   - Workflow YAML parse (`yaml.safe_load`): valid (`Core Engine CI`, job `go-core`).
   - Relative Markdown link, anchor, and duplicate-heading audit across all `28` Markdown files: `111` links, `0` broken links, `0` broken anchors, `0` duplicate headings.
   - `gofmt -l .` (`0` unformatted), `go vet ./...` (pass), JS `npm run check && npm test` (`11/11` pass), Rust `cargo fmt --check && cargo check --locked && cargo test --locked` (`9/9` pass). Zero source implementation files modified.
+- **GitHub Actions CI Verification (PR #7):**
+  - `Core Engine CI` run **`48685195548`** (run **#44**, `pull_request` on `docs/unit-a-repository-hygiene`, head `13c2d8ef7b0606f9b25d8537df441ad41238b483`, `https://github.com/LedgerWorkbench/stellar-integrity-workbench/actions/runs/48685195548`): **`completed` / `success`** (`3m11s`, all 13 verification steps passed, `0` Node.js 20 deprecation annotations).
 - **Remaining Audit Workstreams (Not Implemented in Unit A):**
   - **Unit B — Governance & Licensing (pending owner decisions):** Root `LICENSE` selection and subpackage alignment (`Cargo.toml` / `package.json`), `main` branch protection and required checks, GitHub repository `description`/`topics`/unused Wiki setting, optional `CODE_OF_CONDUCT.md`, and `.github/` issue/PR templates.
   - **Unit C — README Redesign:** Not started.

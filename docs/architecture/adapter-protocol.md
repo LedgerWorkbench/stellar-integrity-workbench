@@ -20,7 +20,7 @@ The canonical schemas are embedded in `schemas/schemas.go`:
 - Result schema: [`schemas/adapter-result.schema.json`](../../schemas/adapter-result.schema.json)
 - Operation projection (`ops-1`) schema: [`schemas/operation-semantic-projection.schema.json`](../../schemas/operation-semantic-projection.schema.json)
 
-Both schemas are compiled and validated against JSON Schema Draft 2020-12 using `github.com/santhosh-tekuri/jsonschema/v6`.
+The request and result schemas (`adapter-request.schema.json` and `adapter-result.schema.json`) are compiled and validated at runtime against JSON Schema Draft 2020-12 using `github.com/santhosh-tekuri/jsonschema/v6` (`internal/adapter/protocol_validation.go`). The operation projection schema (`operation-semantic-projection.schema.json`, `schemas.OperationSemanticProjectionSchemaJSON`) is compiled and validated against Draft 2020-12 in the `ops-1` contract and adapter test suites (`internal/adapter/op_projection_test.go`, `internal/adapter/goingest/op_projection_test.go`); at runtime, the worker validates `ops-1` `semantic_projection` payloads via strict typed decoding (`DisallowUnknownFields`) and invariant/bound checks (`adapter.ParseOperationSemanticProjection` and `adapter.ValidateOperationSemanticProjection` in `internal/adapter/op_projection.go`).
 
 ### 2.1 Request Structure
 
