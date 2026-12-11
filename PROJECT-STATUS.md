@@ -1,7 +1,7 @@
 # Project Status: Stellar Integrity Workbench
 
 **Repository:** `LedgerWorkbench/stellar-integrity-workbench`
-**Current `main` HEAD at this status update's base:** `7a09595f712a57c941cd341f9585efba3b9064f3` (PR #13 merged; PR #12 merge commit: `b76b362a3435893ecd9fc3ba90b95fae2bf0620a`)
+**Current `main` HEAD at this status update's base:** `a5a980c8d30423a26f35518ea525470d33cc9307` (PR #14 merged; PR #13 merge commit: `7a09595f712a57c941cd341f9585efba3b9064f3`)
 **Phase 9 Integration Baseline (`main`, PR #4 Merged):** `ccbd60eb91f2f70017a5044b2f464e08455bef43`
 **Phase 6 Baseline (`feat/core-engine-foundation`):** `620d8f3c0a627f693060d97a523cc27575ef5c6a` (unchanged)
 **Phase 7 Baseline (`feat/js-adapter-conformance`):** `41d59c8d497de65ef502a98fd34c2d4c65c9c628` (unchanged)
@@ -551,4 +551,18 @@ Segment 1 output's lowest checkpoint entry was ledger `65824767` with hash `0fc0
 - **Remaining Limitations:**
   - Technical/isolation boundaries remain as documented in Section 5, `SECURITY.md`, and `docs/validation/unit7-scope-decision.md` (no independent security audit, no OS container/cgroup/network-namespace isolation, external historical fixtures, passphrase-free `ops-1` boundary, and owner-approved `TransactionMetaV0`/`V1` complete-LCM waiver).
   - Governance limitations: `required_approving_review_count` is intentionally `0` while operating as a sole maintainer (raise to `>= 1` when additional maintainers join); `CODE_OF_CONDUCT.md` directs conduct reports to `LedgerWorkbench` maintainers on GitHub (`https://github.com/LedgerWorkbench`) because no dedicated project email address is configured.
-- **Exact Next Approved Task:** **No additional implementation phases or units are currently approved. Review and merge this final documentation reconciliation pull request (`docs/final-status-and-readme-review`); any future work requires explicit owner authorization.**
+- **Exact Next Approved Task:** **No additional implementation phases or units are currently approved. PR #14 is merged; any new implementation phase, feature, or workstream requires explicit owner authorization.**
+
+---
+
+### Final Documentation Reconciliation — PR #14 (2026-12-11 — MERGED)
+
+- **Merge Commit on `main`:** `a5a980c8d30423a26f35518ea525470d33cc9307` ([PR #14](https://github.com/LedgerWorkbench/stellar-integrity-workbench/pull/14), head `e5ff13be812100113a0fe8c1b7beb9afab5c7a46`; merged `2026-12-11T07:35:12Z`).
+- **PR #14 Scope:** Documentation-only reconciliation across `PROJECT-STATUS.md`, `README.md`, and `docs/introduction.md`; no implementation files changed.
+- **Follow-up correction:** Commit `e5ff13be812100113a0fe8c1b7beb9afab5c7a46` removed the unsafe `rm -f lcm_65695102.xdr` from the README extraction example. The example now preserves the extractor's `O_EXCL` no-overwrite behavior.
+- **Post-merge GitHub Actions verification on merge commit `a5a980c8d30423a26f35518ea525470d33cc9307`:**
+  - `Core Engine CI` run #62 (`48737550154`, `push`): **`completed` / `success`**.
+  - `Documentation (mdBook)` run #5 (`48737550632`, `push`): **`completed` / `success`**.
+- **Repository state:** GitHub `refs/heads/main` independently verified at `a5a980c8d30423a26f35518ea525470d33cc9307`; PR #14 state `closed`, `merged: true`.
+- **GitHub Pages deployment:** Documentation workflow run #5 (`48737550632`) completed successfully; both `Build mdBook` and `Deploy to GitHub Pages` jobs completed with `success`.
+- **Exact Next Approved Task:** No further implementation phase or feature is approved. Preserve the completed baseline; begin new engineering work only after explicit owner authorization and an approved scope/acceptance criteria.
