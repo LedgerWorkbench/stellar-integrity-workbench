@@ -1,7 +1,7 @@
 # Project Status: Stellar Integrity Workbench
 
 **Repository:** `LedgerWorkbench/stellar-integrity-workbench`
-**Current `main` HEAD:** `03a45341015cfdb6acac0dc1fd2149d2ddba8a29` (PR #5 merged; prior audit-start `main` HEAD: `c329f70266afd91de9a1d386c509b5bd1a690e9c`)
+**Current `main` HEAD:** `b381e3999509d1b8504a3adc7be99497cf2bcd69` (PR #6 merged; prior PR #5 merge commit: `03a45341015cfdb6acac0dc1fd2149d2ddba8a29`)
 **Phase 9 Integration Baseline (`main`, PR #4 Merged):** `ccbd60eb91f2f70017a5044b2f464e08455bef43`
 **Phase 6 Baseline (`feat/core-engine-foundation`):** `620d8f3c0a627f693060d97a523cc27575ef5c6a` (unchanged)
 **Phase 7 Baseline (`feat/js-adapter-conformance`):** `41d59c8d497de65ef502a98fd34c2d4c65c9c628` (unchanged)
@@ -432,6 +432,29 @@ Segment 1 output's lowest checkpoint entry was ledger `65824767` with hash `0fc0
   - **PR #2 (`MERGED` at `819f596b5af23253417b931457ae2efd18e2c165`):** `docs/adr-003-historical-operation-conformance` → `main` (`https://github.com/LedgerWorkbench/stellar-integrity-workbench/pull/2`) — ADR-003 merged into `main`.
   - **PR #4 (`MERGED` at `ccbd60eb91f2f70017a5044b2f464e08455bef43`, `2026-12-10T23:15:07Z`):** `feat/phase9-operation-conformance` → `main` (`https://github.com/LedgerWorkbench/stellar-integrity-workbench/pull/4`) — Phase 9 Units 0–8 integrated into `main` with green `Core Engine CI` run `48670531959` (#38).
   - **PR #5 (`MERGED` at `03a45341015cfdb6acac0dc1fd2149d2ddba8a29`, `2026-12-10T23:47:10Z`):** `docs/post-merge-status-changelog-reconciliation` → `main` (`https://github.com/LedgerWorkbench/stellar-integrity-workbench/pull/5`; feature commit `ce95a9c2a2576c9541c9776b706cb7702b1c8c8e`) — post-merge status, changelog, and architecture reconciliation merged into `main` with green `Core Engine CI` run `48675681719` (#41, `https://github.com/LedgerWorkbench/stellar-integrity-workbench/actions/runs/48675681719`).
-  - Project-wide documentation and repository hygiene audit remains to be performed as the next task.
-  - Node.js 20 deprecation annotation on pinned GitHub Actions `actions/checkout@v4.2.2` and `actions/setup-go@v5.6.0` (non-failing; track in future CI maintenance).
-- **Exact Next Task:** **Perform a read-only project-wide documentation and repository hygiene audit, record evidence-backed findings and severity, then prepare the README redesign and mdBook documentation work as separate logical units.**
+  - **PR #6 (`MERGED` at `b381e3999509d1b8504a3adc7be99497cf2bcd69`, `2026-12-10T23:58:33Z`):** `docs/post-pr5-status-reconciliation` → `main` (`https://github.com/LedgerWorkbench/stellar-integrity-workbench/pull/6`; feature commit `66f6aa8c15e33d806de301c28c9efa6b6d1a49f2`) — post-PR-5 status reconciliation merged into `main`.
+
+---
+
+### Post-Phase-9 Hygiene & Documentation Audit — Unit A (2026-12-11, branch `docs/unit-a-repository-hygiene`)
+
+- **Starting `main` SHA:** `b381e3999509d1b8504a3adc7be99497cf2bcd69` (this branch is a PR branch targeting `main`, not yet merged).
+- **Unit A Status:** **COMPLETE** on `docs/unit-a-repository-hygiene` (pending PR review and CI verification).
+- **Completed Logical Units & Commit SHAs:**
+  1. **A1 (`89793c6`):** `docs/architecture/adapter-protocol.md` — documented `decode_ledger_meta` (default) and `decode_ledger_operations` (`ops-1`, linked to `operation-projection-ops1.md`), all 3 production adapters, and removed obsolete pre-Unit-5 text.
+  2. **A2 (`1e2ac39`):** `docs/architecture/cross-sdk-comparison.md` — replaced two-adapter wording with selected adapter set (2–8, default 3) and distinguished `v1` vs. `ops-1` comparison scopes.
+  3. **A3 (`09131d4`):** `docs/architecture/core-engine.md`, `docs/architecture/technical-architecture.md` — added historical architecture snapshot notices linking to `ARCHITECTURE.md` and `adapter-compatibility.md` while preserving historical technical content intact.
+  4. **A4 (`6eb06b4`):** `.gitignore` — added exclusions for `bin/`, `artifacts/`, `*.xdr`, `*.xdr.zst`, `*.xdr.gz`, `.env`, and `book/`.
+  5. **A5 (`dfb386a`):** `docs/validation/historical-fixture-inventory.md` — updated title to `Historical XDR Fixture Inventory & Direct Verification (Phase 9)` while preserving all evidence and owner waivers.
+  6. **A6 (`803abd7`):** `.github/workflows/core-ci.yml` — pruned merged historical feature branches from `on.push.branches` (retaining `main`, `pull_request` on `main`, `workflow_dispatch`) and updated SHA-pinned actions to verified Node.js 24 releases (`actions/checkout` `v7.0.1` `3d3c42e5aac5ba805825da76410c181273ba90b1`, `actions/setup-go` `v7.1.0` `d8cbb8045d7f43706b9177cceb36c1f91a6644d5`).
+- **Local Verification Results (not GitHub Actions CI):**
+  - `git diff --check`: clean.
+  - `git check-ignore -v`: all 7 new `.gitignore` patterns match target paths; legitimate source/doc paths not ignored.
+  - Workflow YAML parse (`yaml.safe_load`): valid (`Core Engine CI`, job `go-core`).
+  - Relative Markdown link, anchor, and duplicate-heading audit across all `28` Markdown files: `111` links, `0` broken links, `0` broken anchors, `0` duplicate headings.
+  - `gofmt -l .` (`0` unformatted), `go vet ./...` (pass), JS `npm run check && npm test` (`11/11` pass), Rust `cargo fmt --check && cargo check --locked && cargo test --locked` (`9/9` pass). Zero source implementation files modified.
+- **Remaining Audit Workstreams (Not Implemented in Unit A):**
+  - **Unit B — Governance & Licensing (pending owner decisions):** Root `LICENSE` selection and subpackage alignment (`Cargo.toml` / `package.json`), `main` branch protection and required checks, GitHub repository `description`/`topics`/unused Wiki setting, optional `CODE_OF_CONDUCT.md`, and `.github/` issue/PR templates.
+  - **Unit C — README Redesign:** Not started.
+  - **Unit D — mdBook & GitHub Pages:** Not started (Pages not enabled).
+- **Exact Next Task:** **Owner review and merge of the Unit A PR (`docs/unit-a-repository-hygiene`) after verifying green GitHub Actions CI, together with explicit owner decisions on Unit B (root license, `main` branch protection, and GitHub repository metadata) before starting Units B, C, and D as separate logical PRs.**
