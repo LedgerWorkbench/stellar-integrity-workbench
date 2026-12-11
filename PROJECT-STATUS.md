@@ -1,7 +1,7 @@
 # Project Status: Stellar Integrity Workbench
 
 **Repository:** `LedgerWorkbench/stellar-integrity-workbench`
-**Current `main` HEAD:** `61d6cf8db6461ff7d7b8df702ecdd83eceaba279` (PR #10 merged; prior PR #9 merge commit: `cf5b462ee7ad5a0734a180b43a06c9931f56cb7f`)
+**Current `main` HEAD at this status update's base:** `a54b3e41d07b9834ca98a8e34738f6a4ddeabefd` (PR #11 merged; PR #10 merge commit: `61d6cf8db6461ff7d7b8df702ecdd83eceaba279`)
 **Phase 9 Integration Baseline (`main`, PR #4 Merged):** `ccbd60eb91f2f70017a5044b2f464e08455bef43`
 **Phase 6 Baseline (`feat/core-engine-foundation`):** `620d8f3c0a627f693060d97a523cc27575ef5c6a` (unchanged)
 **Phase 7 Baseline (`feat/js-adapter-conformance`):** `41d59c8d497de65ef502a98fd34c2d4c65c9c628` (unchanged)
@@ -500,10 +500,12 @@ Segment 1 output's lowest checkpoint entry was ledger `65824767` with hash `0fc0
 
 ---
 
-### Post-Phase-9 Documentation — Unit D: mdBook & GitHub Pages (2026-12-11, branch `docs/unit-d-mdbook-pages`)
+### Post-Phase-9 Documentation — Unit D: mdBook & GitHub Pages (2026-12-11 — MERGED via PR #11)
 
 - **Starting `main` SHA:** `61d6cf8db6461ff7d7b8df702ecdd83eceaba279` (PR #10 merged).
-- **Unit D Status:** **COMPLETE** on `docs/unit-d-mdbook-pages` (PR open, awaiting owner review/merge; GitHub Pages remains disabled).
+- **Merge Commit on `main`:** `a54b3e41d07b9834ca98a8e34738f6a4ddeabefd` ([PR #11](https://github.com/LedgerWorkbench/stellar-integrity-workbench/pull/11), head commit `28e3878ac54a1bce8a54b8faca90a2d00ad93e40`; merged `2026-12-11T06:44:16Z`).
+- **Unit D Status:** **COMPLETE & MERGED** into `main`; GitHub Pages is enabled and the mdBook site is published at [https://ledgerworkbench.github.io/stellar-integrity-workbench/](https://ledgerworkbench.github.io/stellar-integrity-workbench/).
+- **GitHub Actions Evidence:** Documentation workflow run #2 (`48730658534`) completed successfully, including build, Pages artifact upload, and deployment. Deploy job logs confirm deployment of `a54b3e41d07b9834ca98a8e34738f6a4ddeabefd` and report success. Core Engine CI run #55 (`48730658612`) also completed successfully.
 - **Changes Made:**
   - Added [`book.toml`](book.toml) (`src = "docs"`, `build-dir = "book"`, `create-missing = false`; `book/` already excluded in `.gitignore`).
   - Added [`docs/introduction.md`](docs/introduction.md) as the book landing page linking to canonical repository root files (`README.md`, `ARCHITECTURE.md`, `SECURITY.md`, `CONTRIBUTING.md`, `PROJECT-STATUS.md`, `CHANGELOG.md`, `LICENSE`) without duplicating them.
@@ -514,7 +516,5 @@ Segment 1 output's lowest checkpoint entry was ledger `65824767` with hash `0fc0
   - Clean-checkout `mdbook build` in temporary clone (`/tmp/unitd_mdbook_clean`, subsequently removed): exit `0`, `57` files, `book/index.html` present, `git status --short` clean.
   - `SUMMARY.md` completeness & relative link check: `21/21` `docs/**/*.md` files indexed, `0` missing, `0` broken targets.
   - Workflow YAML parse (`yaml.safe_load`): valid (`Documentation (mdBook)`, jobs `build`, `deploy`).
-- **GitHub Pages Status & Manual Owner Action Required:**
-  - GitHub Pages is currently **disabled** (`has_pages: false`). The documentation site is **not live** yet.
-  - After merging the Unit D PR, the repository owner must enable GitHub Pages in repository settings (`Settings → Pages → Build and deployment → Source: GitHub Actions`) for deployment on `main` to publish the site.
-- **Exact Next Task:** **Owner review and merge of the Unit D mdBook & GitHub Pages PR (`docs/unit-d-mdbook-pages`), followed by owner enablement of GitHub Pages (Source: GitHub Actions) in repository settings if publishing is desired.**
+- **Documentation badge:** The README displays the `Documentation` workflow badge linked directly to the published mdBook site.
+- **Exact Next Task:** **Review the remaining owner decisions recorded under Unit B2 (branch protection/ruleset, repository metadata, and community health files) before applying any repository governance changes.**
