@@ -486,7 +486,6 @@ Segment 1 output's lowest checkpoint entry was ledger `65824767` with hash `0fc0
   2. Repository description, topics, disabling unused Wiki, and optional `delete_branch_on_merge`.
   3. Whether to add `.github/` issue/PR templates and `CODE_OF_CONDUCT.md`.
 - **Remaining Planned Workstreams (Not Started):**
-  - **Unit C — README Redesign:** Not started (proceeds after Unit B2 PR review/merge).
+  - **Unit C — README Redesign:** Not started (proceeds after PR #9 review/merge).
   - **Unit D — mdBook & GitHub Pages:** Not started (proceeds after Unit C review/merge; Pages remains disabled).
-  - **Unit E — Final Repository & Release-Readiness Audit:** Not started (proceeds after Units B, C, and D are merged).
-- **Exact Next Task:** **Owner review and merge of the Unit B2 governance-audit PR (`docs/unit-b2-governance-audit`) and decisions on G-1..G-5, then proceed to Unit C (README redesign) on a fresh branch from `main`.**
+- **Exact Next Task:** **Owner review and merge of PR #9, followed by Unit C on a fresh branch from the latest `main`.**
