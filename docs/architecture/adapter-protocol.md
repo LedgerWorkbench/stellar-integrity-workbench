@@ -1,6 +1,6 @@
 # Adapter Process Protocol (Version 1)
 
-**Status:** Implemented in Phase 6, Unit 4
+**Status:** Implemented (Phases 6–9; Protocol v1 supporting `decode_ledger_meta` and `decode_ledger_operations`)
 **Protocol Version:** `"1"`
 **Schema Standard:** JSON Schema Draft 2020-12
 
@@ -18,6 +18,7 @@ The canonical schemas are embedded in `schemas/schemas.go`:
 
 - Request schema: [`schemas/adapter-request.schema.json`](../../schemas/adapter-request.schema.json)
 - Result schema: [`schemas/adapter-result.schema.json`](../../schemas/adapter-result.schema.json)
+- Operation projection (`ops-1`) schema: [`schemas/operation-semantic-projection.schema.json`](../../schemas/operation-semantic-projection.schema.json)
 
 Both schemas are compiled and validated against JSON Schema Draft 2020-12 using `github.com/santhosh-tekuri/jsonschema/v6`.
 
@@ -49,7 +50,7 @@ Both schemas are compiled and validated against JSON Schema Draft 2020-12 using 
 
 - `schema_version`: Must be `"1"`. Unsupported versions are rejected before processing.
 - `run_id`, `case_id`: Non-empty strings (1–256 chars).
-- `operation`: Currently `"decode_ledger_meta"` only.
+- `operation`: `"decode_ledger_meta"` (default, emits `LedgerSemanticProjection` `"1"`) or `"decode_ledger_operations"` (opt-in, emits `OperationSemanticProjection` `"ops-1"`; see [`operation-projection-ops1.md`](operation-projection-ops1.md)).
 - `input_path`: Non-empty path to the worker-staged, read-only input file inside the per-run temporary directory. Never accepted from untrusted manifests or network requests.
 - `input_format`: Currently `"LedgerCloseMeta"` only.
 - `input_sha256`: Exactly 64 lowercase hexadecimal characters (`^[0-9a-f]{64}$`).
@@ -111,8 +112,12 @@ In `docs/architecture/technical-architecture.md` (Section 6.3), the high-level `
 
 In Phase 6, Unit 4, the internal worker-to-adapter process protocol uses worker-staged `input_path`, `input_format`, and `input_sha256` at the top level of the request, and inline `semantic_projection` (or `null`) in the result. This is an internal process boundary between `workbench-worker` and allowlisted local adapter binaries, not a public API for external clients.
 
-## 4. Boundary Between Unit 4 and Unit 5
+## 4. Supported Implementations & Projection Contracts
 
-Unit 4 establishes the protocol contract, schema validation, registry, and bounded process runner. **Unit 4 does not implement Stellar XDR decoding or semantic projection.**
+All three production adapters registered in `internal/adapter.NewProductionRegistry` implement Protocol v1 for both `"decode_ledger_meta"` (`projection_version: "1"`, default) and `"decode_ledger_operations"` (`projection_version: "ops-1"`, opt-in):
 
-Until Unit 5 is implemented, `cmd/go-ingest-adapter` validates incoming protocol v1 requests and returns an explicit non-success response with `execution.status: "failed"`, `execution.exit_code: 3`, `decode.status: "not_attempted"`, `semantic_projection: null`, and a structured diagnostic (`code: "decoder_not_implemented"`).
+- **`go-ingest`** (`cmd/go-ingest-adapter`, `github.com/stellar/go-stellar-sdk v0.9.0`)
+- **`js-xdr`** (`adapters/js-xdr-adapter`, `@stellar/stellar-sdk@17.4.0` on Node.js `24.21.0`)
+- **`rust-xdr`** (`adapters/rust-xdr-adapter`, `stellar-xdr = "=30.0.0"` on `rustc 1.97.1`)
+
+For `"decode_ledger_operations"`, adapters emit `OperationSemanticProjection` (`ops-1`) conforming to [`operation-projection-ops1.md`](operation-projection-ops1.md) and [`schemas/operation-semantic-projection.schema.json`](../../schemas/operation-semantic-projection.schema.json), enforcing bounded ceilings (`MaxProjectedOperationTxs = 32`, `MaxProjectedOperationsTotal = 200`, `MaxOperationProjectionBytes = 24576`) without silent truncation. See [`adapter-compatibility.md`](adapter-compatibility.md) for the verified adapter matrix.
