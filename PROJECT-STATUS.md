@@ -726,3 +726,19 @@ Segment 1 output's lowest checkpoint entry was ledger `65824767` with hash `0fc0
 - **Exact next task:** complete npm audit and assess whether OSV-Scanner can be installed/run; retain tool versions, exact commit, scan timestamp, machine-readable outputs and exit codes. Then reconcile the final scan record and verify the latest PR CI conclusion.
 - **Unresolved:** Windows-only Go standard-library advisory `GO-2026-6604`; 20 Go module advisories not found on called code paths; npm and OSV scan evidence; independent security audit; independent review enforcement; final release-readiness review/freeze.
 - **Merge status:** no merge performed or authorized.
+
+---
+
+## PR #30 Merge Reconciliation — 2026-12-11
+
+- **PR #30:** [Remediate Go and Rust dependency advisories](https://github.com/LedgerWorkbench/stellar-integrity-workbench/pull/30) — **MERGED** at `2026-12-11T12:51:53Z`.
+- **Merge commit / new `main` baseline:** `570ba5f9db86065c94f903402bbc4edeb11c3be3`.
+- **Feature branch:** `security/dependency-vulnerability-remediation`; GitHub no longer exposes the branch after merge (consistent with repository delete-branch-on-merge setting).
+- **PR verification:** Core Engine CI run #80 (`48785827432`) for feature head `ae6ccaed0fd0c479c01e5c587e662de0e62251cb` completed successfully. The `Go Core Verification` job and its Go, JavaScript adapter, Rust adapter, test, race-test and mdBook steps all reported success.
+- **Post-merge verification:** Core Engine CI run #81 (`48786385483`) for merge commit `570ba5f9db86065c94f903402bbc4edeb11c3be3` was in progress when this reconciliation was written. Do not claim post-merge CI success until GitHub reports a completed conclusion.
+- **Dependency changes merged:** Go toolchain baseline pinned to 1.25.13; `github.com/klauspost/compress` updated to v1.20.2; Rust `serde` family updated to 1.0.230 and `serde_json` to 1.0.157. Existing Stellar SDK/XDR pins were preserved.
+- **Outstanding scan evidence:** npm audit has not yet completed. The first attempt was run from the repository root and returned `ENOLOCK` because the npm project is located at `adapters/js-xdr-adapter/`. That directory contains both `package.json` and `package-lock.json`; rerun the audit there. Do not interpret the failed root-level attempt or its empty parsed count as zero vulnerabilities.
+- **OSV-Scanner:** a complete OSV-Scanner pass remains unverified.
+- **Exact next task:** run `npm audit --json` from `adapters/js-xdr-adapter/` on the merged `main` baseline, preserving exact commit, UTC timestamp, npm/Node versions, JSON output and exit code. Then assess a read-only OSV-Scanner pass and reconcile its results.
+- **Unresolved:** Go standard-library Windows-specific advisory `GO-2026-6604`; 20 Go module advisories not identified on called code paths by govulncheck; npm and OSV scan evidence; independent security audit; independent review enforcement; final release-readiness review/freeze.
+- **Merge status:** PR #30 is merged. This does not close the broader dependency-review or release-readiness work.
