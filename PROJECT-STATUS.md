@@ -1,7 +1,7 @@
 # Project Status: Stellar Integrity Workbench
 
 **Repository:** `LedgerWorkbench/stellar-integrity-workbench`
-**Current `main` HEAD at this status update's base:** `1a4b2ff8af18d08363ac848abb8c6aaa5df6f338` (PR #15 merged; PR #14 merge commit: `a5a980c8d30423a26f35518ea525470d33cc9307`)
+**Current `main` HEAD at this status update's base:** `3be42b5bd7141c56a679e90613d79406fea581e5` (PR #25 merged; PR #24 merge commit: `4071cdf946b3f1020986c44819584d36dd88d3bc`; PR #25 merge commit: `3be42b5bd7141c56a679e90613d79406fea581e5`)
 **Phase 9 Integration Baseline (`main`, PR #4 Merged):** `ccbd60eb91f2f70017a5044b2f464e08455bef43`
 **Phase 6 Baseline (`feat/core-engine-foundation`):** `620d8f3c0a627f693060d97a523cc27575ef5c6a` (unchanged)
 **Phase 7 Baseline (`feat/js-adapter-conformance`):** `41d59c8d497de65ef502a98fd34c2d4c65c9c628` (unchanged)
@@ -584,3 +584,72 @@ Segment 1 output's lowest checkpoint entry was ledger `65824767` with hash `0fc0
   - Issue #16 remains open until this PR is reviewed and merged.
   - All documented Phase 9 limitations remain unchanged (external historical fixtures, owner-approved complete-LCM `TransactionMetaV0`/`V1` waiver with deferred per-transaction alternative, Pubnet vs. Testnet Op `25`/`26` scope, and operator-reported SCP checkpoint verification with temporary-artifact loss).
 - **Exact Next Task:** **Owner review and merge of the Issue #16 ADR-003 reconciliation PR (`docs/reconcile-adr-003-evidence`).**
+
+
+---
+
+## Current Status Reconciliation & Playbook v2.1 Audit — 2026-12-11
+
+**Audit baseline:** `main` at `3be42b5bd7141c56a679e90613d79406fea581e5`. This section supersedes earlier statements in this file that PR #24 is awaiting review, Issue #16 remains open, or PR #14 is the latest completed reconciliation. Earlier entries are retained as historical records.
+
+### Latest merged work and verification
+
+- **PR #24 — ADR-003 historical evidence reconciliation:** merged to `main` at `4071cdf946b3f1020986c44819584d36dd88d3bc`.
+- **PR #25 — Require documentation builds in pull-request verification:** merged to `main` at `3be42b5bd7141c56a679e90613d79406fea581e5`.
+  - Corrected the mdBook invocation to execute the checksum-verified binary directly within the same CI step.
+  - Added the documentation build gate to Core Engine CI for pull requests; the separate documentation workflow remains responsible for publication on push/manual dispatch.
+- **GitHub Actions evidence:**
+  - Core Engine CI PR verification run **#69** (`48744741225`): `completed / success`; includes the required mdBook build.
+  - Core Engine CI push run **#70** (`48745075661`): `completed / success` on current `main`.
+  - Documentation workflow run **#8** (`48745075692`): `completed / success`; build and Pages deployment jobs succeeded.
+- **Current repository state:** default branch `main`; current HEAD `3be42b5bd7141c56a679e90613d79406fea581e5`; no open pull requests or open issues were returned by the repository queries performed for this reconciliation.
+- **Issue disposition:** Issues #16, #17 and #18 are closed with `not_planned` disposition. Related duplicate/follow-up issues #19–#23 are also closed. PR #24 completed the ADR-003 reconciliation despite Issue #16's closure. Do not reopen or create replacement issues without explicit owner authorization.
+
+### Playbook v2.1 audit
+
+**Overall assessment: CONDITIONAL.** The bounded, read-only audit found no critical functional blocker in the reviewed evidence. It does not establish final release readiness, independent security certification, or a third-party review.
+
+| Area | Assessment | Evidence gap or qualification |
+|---|---|---|
+| Intake, problem and originality | Conditional | Product boundaries are documented; dated comparator analysis and empirical user validation are not established by the reviewed repository evidence. |
+| Technology and feasibility | Partial | Toolchains and dependencies are pinned and compatibility is documented; tested platform scope and a dated dependency-security review need clearer evidence. |
+| Critical experiments | Pass | Tests cover malformed inputs, timeouts, cancellation and resource limits. |
+| Architecture and contracts | Pass | Architecture, ADRs, schemas, trust boundaries and limitations are documented. |
+| Minimal implementation | Pass | The CLI performs local replay, comparison and evidence generation. |
+| Integration and parity | Pass | Three adapters and historical conformance evidence are documented. |
+| Testing, security and reproducibility | Partial | CI coverage is substantial; no independent security audit has been performed, and a current comprehensive dependency-vulnerability review was not established in this audit. |
+| Testnet/live external proof | Not applicable | This is an offline, read-only workbench, not a deployed transaction or payment product. Historical network inputs are not live deployment claims. |
+| Distribution and installation | Partial | Fresh-checkout build evidence exists; a complete first-user CLI journey was not independently replayed as part of this audit. |
+| Documentation and demonstration | Pass | README and mdBook documentation are present; current documentation build and Pages deployment runs succeeded. |
+| GitHub governance | Partial | PR and CI controls are active; the current ruleset does not require independent approval or conversation resolution. This is consistent with the recorded solo-maintainer posture, but not external-contributor review enforcement. |
+| Final audit and freeze | In progress | This read-only audit is complete; a separate release-readiness review and final freeze have not been authorized or completed. |
+| Maintenance and contributor runway | Pass | No open issues or PRs were found in the repository queries; no artificial task quota is proposed. |
+
+### Findings and boundaries
+
+1. **Status-document drift:** corrected in this reconciliation. The prior top-level baseline and final next-task statement were stale after PRs #24 and #25.
+2. **Contributor review posture:** the active `Protect main` ruleset (ID `29261518`) requires a PR and the `Go Core Verification` status check, and blocks deletion and force-push. It currently has `required_approving_review_count: 0` and does not require conversation resolution or stale-review dismissal. This is a solo-maintainer configuration, not independent review enforcement. No settings were changed.
+3. **Differentiation evidence:** a dated comparator matrix covering closest tools, overlap, distinctions and substantiated originality claims is not yet present in the reviewed evidence.
+4. **Dependency-security evidence:** pinned dependencies and Go module integrity checks exist, but this audit did not establish a current, comprehensive vulnerability-review record. GitHub security-alert/code-scanning state was not verified through the available API access. Do not interpret this as evidence that alerts are absent. No Dependabot configuration is proposed.
+5. **Claim traceability:** evidence is distributed across ADR-003, the fixture inventory, validation records and project status. A concise claim ledger linking material public claims to revision, source, verification date, evidence status and limitations would improve reviewability.
+6. **Security assurance:** `SECURITY.md` accurately states that no independent security audit has been performed. This audit does not change that statement or imply certification.
+
+### Audit scope and decisions
+
+- Read-only review of repository `main`, relevant documentation, GitHub repository metadata, ruleset details and available workflow evidence.
+- No source code, GitHub settings, issue state, PR state, branch protection, or deployment configuration was changed during the audit.
+- No new issue was created and no closed issue was reopened.
+- No additional implementation phase, dashboard, smart contract, wallet UI, payment flow, or paid hosting is required by this audit.
+- The project remains a local-first, offline-capable CLI/workbench with the documented isolation and evidence limitations.
+
+### Exact next task
+
+**Next bounded documentation unit:** prepare a dated evidence-completion package containing (a) a focused comparator assessment, (b) a dependency review record using the repository's existing dependency inventory and security policy, and (c) a claim-to-evidence ledger. Keep it documentation-only unless that review discovers a concrete defect requiring separate authorization. Do not change GitHub governance settings or claim release readiness. This next unit is a recommendation, not authorization for additional implementation scope.
+
+### Unresolved issues
+
+- No independent security audit.
+- No dated comparator assessment or consolidated claim ledger.
+- No current comprehensive dependency-vulnerability review record established by this audit.
+- Independent review is not enforced by the current solo-maintainer ruleset.
+- A separate release-readiness review/final freeze remains outstanding and requires explicit owner authorization.
