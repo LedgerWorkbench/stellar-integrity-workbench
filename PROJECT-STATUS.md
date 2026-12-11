@@ -682,3 +682,10 @@ Segment 1 output's lowest checkpoint entry was ledger `65824767` with hash `0fc0
 - **CI context:** PR #27 Core Engine CI run #73 (`48746763755`) completed successfully. Post-merge Core Engine CI run #74 (`48747140509`) was observed `in_progress`; record its final result only after GitHub reports a completed conclusion.
 - **Unresolved:** Full Go/npm/Cargo vulnerability scans; current GitHub security-alert state; independent security audit; independent review enforcement; final release-readiness review/freeze.
 - **Exact next task:** Owner review of the evidence-completion package PR. Do not merge without explicit owner authorization. Any remediation from a future full dependency scan requires separate scope and approval.
+
+
+### Subsequent CI Reconciliation — 2026-12-11
+
+- **Core Engine CI run #74** (`48747140509`) for PR #27 merge commit `3d41b0e4b2f26be5c709d43fdc28a58faa8fad5d`: **completed / success**.
+- This result became available after the evidence-completion package commit was prepared. It supersedes the earlier observation that run #74 was still in progress.
+- This CI result verifies the PR #27 merge commit, not the new evidence-completion branch. The new branch must pass its own PR checks before merge.
