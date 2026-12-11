@@ -703,3 +703,26 @@ Segment 1 output's lowest checkpoint entry was ledger `65824767` with hash `0fc0
 - **Post-merge workflows:** Core Engine CI run #76 (`48748272300`) and Documentation workflow run #9 (`48748272212`) were observed in progress at this reconciliation. Record final outcomes only after GitHub reports completion.
 - **Next task:** perform a full, version-aware dependency vulnerability scan across Go, npm and Cargo. Capture machine-readable outputs, tool versions, exact commit, scan timestamp and exit status; triage each finding. This scan is read-only. Any dependency remediation, CI integration, security-setting changes or Dependabot configuration requires separate owner approval.
 - **Unresolved:** independent security audit; independent review enforcement; final release-readiness review/freeze.
+
+
+---
+
+## Dependency Vulnerability Remediation — 2026-12-11
+
+- **Scope:** Owner-authorized dependency remediation on `security/dependency-vulnerability-remediation`, opened as [PR #30](https://github.com/LedgerWorkbench/stellar-integrity-workbench/pull/30) against `main`.
+- **Base:** `main` at `e1d712fc593529d65a9815fdad7bb726cd39407c`.
+- **Feature commits:**
+  - `72de8cd2968b77cdc9f1504146b3ed2eab9c31a3` — pin Core Engine CI to Go 1.25.13.
+  - `c5dabf5a00cee6c37fb7ce6b1beaf72953fc75b7` — update `github.com/klauspost/compress` to v1.20.2.
+  - `a3ad84337a52dc375a57eeedfd8d809bf6543128` — update Rust `serde` family to 1.0.230 and `serde_json` to 1.0.157.
+  - `20a7bd82312bbf39bd063470d9f9659c701163ea` — commit `go.sum` and `adapters/rust-xdr-adapter/Cargo.lock`.
+- **Files changed:** `.github/workflows/core-ci.yml`, `go.mod`, `go.sum`, `adapters/rust-xdr-adapter/Cargo.toml`, and `adapters/rust-xdr-adapter/Cargo.lock`.
+- **Dependency boundaries preserved:** `github.com/stellar/go-stellar-sdk` and `stellar-xdr = "=30.0.0"` remain pinned; no Dependabot or GitHub security-setting changes were made.
+- **Locally reported Go verification:** Go 1.25.13; `go mod verify` passed; `go test ./... -count=1` passed; `go test -race ./... -count=1` passed.
+- **Go vulnerability scan:** `govulncheck -show verbose ./...` returned exit code 3. It reported one standard-library finding, `GO-2026-6604` (Windows-specific), zero vulnerabilities in called imported packages, and 20 vulnerabilities in required modules that the scan did not find the code calling. Do not describe the complete Go dependency graph as vulnerability-free. The CI runner configured in this repository is Ubuntu 24.04; the Windows finding remains recorded as a platform limitation.
+- **Locally reported Rust verification:** `cargo fmt --check`, `cargo check --locked`, `cargo test --locked` (9 passed), and `cargo build --release --locked` passed. `cargo audit --json` returned exit code 0 and reported 0 vulnerabilities across 36 locked crate dependencies.
+- **Not yet verified:** npm audit and a full OSV-Scanner pass were not completed or recorded. The earlier npm audit result was from a prior baseline and is not evidence for this remediation head.
+- **Pull request / CI:** PR #30 is open and not merged. Core Engine CI run #79 (`48785721545`) was observed in progress for head `20a7bd82312bbf39bd063470d9f9659c701163ea`; no success/failure conclusion is claimed here. The status-document update will produce a new PR head and CI run.
+- **Exact next task:** complete npm audit and assess whether OSV-Scanner can be installed/run; retain tool versions, exact commit, scan timestamp, machine-readable outputs and exit codes. Then reconcile the final scan record and verify the latest PR CI conclusion.
+- **Unresolved:** Windows-only Go standard-library advisory `GO-2026-6604`; 20 Go module advisories not found on called code paths; npm and OSV scan evidence; independent security audit; independent review enforcement; final release-readiness review/freeze.
+- **Merge status:** no merge performed or authorized.
