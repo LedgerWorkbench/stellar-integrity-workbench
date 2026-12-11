@@ -1,7 +1,7 @@
 # Project Status: Stellar Integrity Workbench
 
 **Repository:** `LedgerWorkbench/stellar-integrity-workbench`
-**Current `main` HEAD at this status update's base:** `f9b8d85fb40fe10dfe864c5a179f6bd6c73fd5d1` (PR #26 merged; PR #25 merge commit: `3be42b5bd7141c56a679e90613d79406fea581e5`; PR #24 merge commit: `4071cdf946b3f1020986c44819584d36dd88d3bc`)
+**Current `main` HEAD at this status update's base:** `3d41b0e4b2f26be5c709d43fdc28a58faa8fad5d` (PR #27 merged; PR #26 merge commit: `f9b8d85fb40fe10dfe864c5a179f6bd6c73fd5d1`; PR #25 merge commit: `3be42b5bd7141c56a679e90613d79406fea581e5`; PR #24 merge commit: `4071cdf946b3f1020986c44819584d36dd88d3bc`)
 **Phase 9 Integration Baseline (`main`, PR #4 Merged):** `ccbd60eb91f2f70017a5044b2f464e08455bef43`
 **Phase 6 Baseline (`feat/core-engine-foundation`):** `620d8f3c0a627f693060d97a523cc27575ef5c6a` (unchanged)
 **Phase 7 Baseline (`feat/js-adapter-conformance`):** `41d59c8d497de65ef502a98fd34c2d4c65c9c628` (unchanged)
@@ -666,3 +666,19 @@ Segment 1 output's lowest checkpoint entry was ledger `65824767` with hash `0fc0
 - **Post-merge verification:** Core Engine CI run **#72** (`48746604422`) was observed as `in_progress` immediately after merge. No success/failure result is recorded here until GitHub reports a completed conclusion.
 - **Repository baseline:** GitHub's recent commit listing identifies `f9b8d85fb40fe10dfe864c5a179f6bd6c73fd5d1` as the latest commit on the repository at this reconciliation.
 - **Exact next recommended task remains:** prepare the bounded documentation-only evidence-completion package (comparator assessment, dependency review record, and claim-to-evidence ledger). This is a recommendation only; obtain explicit owner authorization before starting that separate work unit.
+
+
+---
+
+## Evidence Completion Package — 2026-12-11 (Prepared on `docs/evidence-completion-package`)
+
+- **Starting `main` baseline:** `3d41b0e4b2f26be5c709d43fdc28a58faa8fad5d` (PR #27 merged).
+- **Authorization:** Owner explicitly authorized this bounded documentation-only package on 2026-12-11.
+- **Scope:** Dated comparator assessment, dependency inventory/security review record, and claim-to-evidence ledger in [`docs/governance/evidence-completion-2026-12-11.md`](docs/governance/evidence-completion-2026-12-11.md).
+- **Comparator conclusion:** XDRProof and ShapeCov are material, close comparators. Their public repositories describe broader corpus, multi-SDK conformance, and indexer-replay/linter capabilities. The project must not claim to be unique or first. The defensible positioning is a narrower local-first CLI for deterministic three-adapter semantic-projection comparison, bounded execution, provenance controls and immutable evidence bundles. Comparator metrics are attributed to comparator documentation and were not independently reproduced.
+- **Dependency review conclusion:** Manifests and lockfiles are pinned; CI verifies dependency integrity/lockfile use (`go mod verify`, `npm ci`, Cargo `--locked`). A limited public-advisory spot-check found locked `follow-redirects@1.16.3` and `form-data@4.0.6` at or beyond the cited fixed versions. **A complete vulnerability scan of every resolved dependency was not executed.** GitHub Dependabot/code-scanning alert state could not be read through the available connector. No vulnerability-free conclusion is made. No Dependabot or GitHub setting was enabled or changed.
+- **Claim ledger:** Material README/security/architecture claims are mapped to repository evidence, revision, scope and limitations. Historical raw XDR fixtures remain external to Git as required by policy.
+- **Verification boundary:** Documentation/evidence review only. No source code, dependency versions, security configuration, rulesets, issue state or deployment settings changed. No new test pass is claimed.
+- **CI context:** PR #27 Core Engine CI run #73 (`48746763755`) completed successfully. Post-merge Core Engine CI run #74 (`48747140509`) was observed `in_progress`; record its final result only after GitHub reports a completed conclusion.
+- **Unresolved:** Full Go/npm/Cargo vulnerability scans; current GitHub security-alert state; independent security audit; independent review enforcement; final release-readiness review/freeze.
+- **Exact next task:** Owner review of the evidence-completion package PR. Do not merge without explicit owner authorization. Any remediation from a future full dependency scan requires separate scope and approval.
