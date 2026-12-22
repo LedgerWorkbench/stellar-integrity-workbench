@@ -5,10 +5,10 @@
 ## Post-Release Status (2026-12-22)
 
 **Release:** `v0.1.0` — published 2026-12-22 ([GitHub Release](https://github.com/LedgerWorkbench/stellar-integrity-workbench/releases/tag/v0.1.0))
-**Current `main` HEAD:** `83e6e1a8cf014ff74aed3c7beac9222a39c55101` (PR #36 merged 2026-12-22)
+**`main` HEAD at this status update:** `92d7218bc100ea80c6427b19ceeca22c009c8039` (PR #37 merged 2026-12-22; PR #36's demo verification baseline remains `83e6e1a`)
 **Tag:** `v0.1.0` (annotated `ed631bb` → `7731805`, PR #35 merge commit)
-**CI:** Core Engine CI run `51129737996` on `83e6e1a` — `completed / success`
-**One-command demo:** `./demo.sh` — Testnet ledger 5818357, 158 field comparisons, 0 discrepancies, match
+**CI:** Core Engine CI run `51131523996` on `92d7218` — `completed / success`; mdBook run `51131523742` — `completed / success`
+**One-command demo:** `./demo.sh` — Testnet ledger 5818357, 158 field comparisons, 0 discrepancies, match (initial verified run on `83e6e1a`; portability and required-CI execution added in PR #38)
 
 ### Post-release PRs
 
@@ -16,6 +16,7 @@
 |---|---|---|
 | #35 | docs: update readiness assessment and changelog for v0.1.0 release | `7731805` |
 | #36 | feat: add one-command Testnet cross-SDK demonstration | `83e6e1a` |
+| #37 | docs: post-release readiness reconciliation | `92d7218` |
 
 ### Current readiness assessment
 

@@ -1,8 +1,8 @@
 # Repository Readiness Assessment — 2026-12-22
 
-> **Historical note:** The original pre-release snapshot (baseline `7ce53bb`, PRs #32–#34) is preserved below with inline updates marked `[POST-RELEASE UPDATE]`. The release `v0.1.0` was published on 2026-12-22.
+> **Historical note:** This assessment incorporates the post-release state through PR #37. It preserves the original pre-release record and distinguishes the baseline used for the checks below from later repository activity.
 
-**Current baseline:** `main` at `83e6e1a` (PR #36 merged 2026-12-22; PRs #32–#36 all integrated).
+**Assessment baseline:** `main` at `92d7218bc100ea80c6427b19ceeca22c009c8039` (PR #37 merged 2026-12-22; PRs #32–#37 integrated). The clean-clone and initial demo results below identify their own tested commits and should not be read as tests performed at this baseline.
 **Published release:** `v0.1.0` — tag `ed631bb` → `7731805` (PR #35 merge commit). GitHub Release: https://github.com/LedgerWorkbench/stellar-integrity-workbench/releases/tag/v0.1.0
 **Assessor:** Repository owner session, 2026-12-22.
 **Purpose:** Dated snapshot of repository readiness across engineering, security, documentation, governance, and release gates — updated post-release.
@@ -27,6 +27,7 @@
 | `go-ingest-adapter help` | PASS | Exit 0 |
 | CI on `main` (run `51017349395`) | SUCCESS | `7731805` (v0.1.0 tag target), Go 1.25.13 / Node.js 24.21.0 / Rust 1.97.1 |
 | CI on `main` (run `51129737996`) | SUCCESS | `83e6e1a` (PR #36 merge), Go 1.25.13 / Node.js 24.21.0 / Rust 1.97.1 |
+| CI on `main` (run `51131523996`) | SUCCESS | `92d7218` (PR #37 merge); latest post-reconciliation Core Engine CI |
 | `./demo.sh` (one-command Testnet demo) | PASS | 158 field comparisons, 0 discrepancies, Testnet ledger 5818357 |
 
 **Go toolchain:** Go 1.25.13 (CI-pinned), tested locally and in CI.
@@ -89,7 +90,7 @@
 | `docs/` (mdBook, 21 pages) | Builds clean, deployed at Pages site |
 | ADR-001, ADR-002, ADR-003 | All `Accepted`, consistent with implementation |
 | Historical snapshots | Labeled with dates and superseding notes (PR #32) |
-| `demo.sh` | One-command Testnet demo (PR #36) |
+| `demo.sh` | One-command Testnet demo; portable prerequisite checks and required-CI execution added in PR #38 |
 | `corpus/manifests/testnet-5818357-ops1.json` | Schema-validated corpus manifest (PR #36) |
 
 **mdBook Pages site:** https://ledgerworkbench.github.io/stellar-integrity-workbench/ — live, serving current content (verified 2026-12-22).
@@ -112,7 +113,7 @@
 | Issues | Enabled |
 | Releases | 1 — `v0.1.0` published 2026-12-22 (`ed631bb` → `7731805`) |
 | Tags | 1 — `v0.1.0` (annotated, targeting PR #35 merge commit) |
-| Stale branches (remote) | 0 — only `main` on remote (all merged feature branches deleted) |
+| Stale branches (remote) | No stale branches identified at the PR #37 baseline; `fix/demo-portability-and-readiness` is the active PR #38 branch |
 
 ---
 
@@ -174,6 +175,7 @@
 | #34 | docs(governance): add dated repository readiness assessment | `7ce53bb` | 2026-12-22 |
 | #35 | docs: update readiness assessment and changelog for v0.1.0 release | `7731805` | 2026-12-22 |
 | #36 | feat: add one-command Testnet cross-SDK demonstration | `83e6e1a` | 2026-12-22 |
+| #37 | docs: post-release readiness reconciliation | `92d7218` | 2026-12-22 |
 
 ---
 
@@ -214,6 +216,13 @@ Toolchains: Go 1.25.1, Node.js v24.21.0, Rust 1.97.1, Cargo 1.97.1.
 | Generated files check | PASS — no `node_modules/`, `target/`, or `book/` committed |
 
 **All 19 verification steps passed.** No failures, no skips, no secrets, no generated files committed.
+
+### Required-CI demo integration (PR #38)
+
+- The authentic Testnet demo is included in the `Go Core Verification` job.
+- `Go Core Verification` is the required status check configured by the active `Protect main` ruleset. A demo failure therefore blocks the normal PR merge path.
+- The workflow installs `zstd` and uses the pinned Go, Node.js, and Rust toolchains. The script checks its runtime prerequisites and supports Linux `sha256sum` and macOS `shasum -a 256`.
+- The test remains a network-backed read-only integration check. It downloads a pinned public Testnet archive and compares the data locally; it does not submit a transaction or deploy a contract.
 
 ### Post-demo verification (one-command demo, `main` at `83e6e1a`)
 
