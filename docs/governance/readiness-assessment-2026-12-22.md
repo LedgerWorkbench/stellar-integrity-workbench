@@ -1,8 +1,11 @@
 # Repository Readiness Assessment — 2026-12-22
 
-**Baseline:** `main` at `7ce53bb` (PR #34 merged 2026-12-22; PRs #32, #33, #34 all integrated).
+> **Historical note:** The original pre-release snapshot (baseline `7ce53bb`, PRs #32–#34) is preserved below with inline updates marked `[POST-RELEASE UPDATE]`. The release `v0.1.0` was published on 2026-12-22.
+
+**Current baseline:** `main` at `83e6e1a` (PR #36 merged 2026-12-22; PRs #32–#36 all integrated).
+**Published release:** `v0.1.0` — tag `ed631bb` → `7731805` (PR #35 merge commit). GitHub Release: https://github.com/LedgerWorkbench/stellar-integrity-workbench/releases/tag/v0.1.0
 **Assessor:** Repository owner session, 2026-12-22.
-**Purpose:** Dated snapshot of repository readiness across engineering, security, documentation, governance, and release gates.
+**Purpose:** Dated snapshot of repository readiness across engineering, security, documentation, governance, and release gates — updated post-release.
 
 ---
 
@@ -22,7 +25,9 @@
 | `mdbook build` (v0.5.4) | PASS | 0 warnings |
 | `workbench-worker help` / `version` | PASS | `workbench-worker dev (sdk v0.9.0)` |
 | `go-ingest-adapter help` | PASS | Exit 0 |
-| CI on `main` (run `51011517296`) | SUCCESS | `3ff3650`, Go 1.25.13 / Node.js 24.21.0 / Rust 1.97.1 |
+| CI on `main` (run `51017349395`) | SUCCESS | `7731805` (v0.1.0 tag target), Go 1.25.13 / Node.js 24.21.0 / Rust 1.97.1 |
+| CI on `main` (run `51129737996`) | SUCCESS | `83e6e1a` (PR #36 merge), Go 1.25.13 / Node.js 24.21.0 / Rust 1.97.1 |
+| `./demo.sh` (one-command Testnet demo) | PASS | 158 field comparisons, 0 discrepancies, Testnet ledger 5818357 |
 
 **Go toolchain:** Go 1.25.13 (CI-pinned), tested locally and in CI.
 
@@ -54,6 +59,7 @@
 | Hash | Expected Ledger | Expected Op Type | Horizon Status | Match |
 |---|---|---|---|---|
 | `5f20f76...0cd59` | 5818357 | `extend_footprint_ttl` (25) | 200 OK, ledger 5818357, type_i 25 | YES |
+| `63d700d...18972` | 5818357 | `extend_footprint_ttl` (25) | 200 OK, ledger 5818357, type_i 25 | YES |
 | `76813c1...22720` | 6059628 | `restore_footprint` (26) | 200 OK, ledger 6059628, type_i 26 | YES |
 
 ### Pubnet Ledger 50496895
@@ -74,15 +80,17 @@
 
 | Document | Status |
 |---|---|
-| `README.md` | Current, matches CI and architecture |
+| `README.md` | Current — includes Quick Demo section (PR #36) |
 | `ARCHITECTURE.md` | Current |
 | `SECURITY.md` | Current |
 | `CONTRIBUTING.md` | Current, consistent with CI |
-| `CHANGELOG.md` | All entries under `## Unreleased` (no premature version) |
-| `PROJECT-STATUS.md` | Baseline updated to `3ff3650` (PR #32) |
+| `CHANGELOG.md` | `## 0.1.0 — 2026-12-22` released (PR #35) |
+| `PROJECT-STATUS.md` | Historical development record; current baseline is this assessment |
 | `docs/` (mdBook, 21 pages) | Builds clean, deployed at Pages site |
 | ADR-001, ADR-002, ADR-003 | All `Accepted`, consistent with implementation |
 | Historical snapshots | Labeled with dates and superseding notes (PR #32) |
+| `demo.sh` | One-command Testnet demo (PR #36) |
+| `corpus/manifests/testnet-5818357-ops1.json` | Schema-validated corpus manifest (PR #36) |
 
 **mdBook Pages site:** https://ledgerworkbench.github.io/stellar-integrity-workbench/ — live, serving current content (verified 2026-12-22).
 
@@ -102,9 +110,9 @@
 | Repository description | Set |
 | Wiki | Disabled (docs via mdBook) |
 | Issues | Enabled |
-| Releases | 0 (no premature release) |
-| Tags | 0 (no premature tag) |
-| Stale branches (remote) | 0 — cleaned 2026-12-22 (`feat/core-engine-foundation`, `feat/js-adapter-conformance`, `feat/phase8-rust-xdr-conformance` deleted; all fully merged) |
+| Releases | 1 — `v0.1.0` published 2026-12-22 (`ed631bb` → `7731805`) |
+| Tags | 1 — `v0.1.0` (annotated, targeting PR #35 merge commit) |
+| Stale branches (remote) | 0 — only `main` on remote (all merged feature branches deleted) |
 
 ---
 
@@ -134,28 +142,38 @@
 
 ---
 
-## 8. Release Readiness
+## 8. Release Status
+
+**Release `v0.1.0` has been published.**
+
+- **Tag:** `v0.1.0` (annotated `ed631bb` → merge commit `7731805`)
+- **GitHub Release:** https://github.com/LedgerWorkbench/stellar-integrity-workbench/releases/tag/v0.1.0
+- **Created:** 2026-12-22T09:04:45Z
+- **CHANGELOG:** `## 0.1.0 — 2026-12-22` section present and complete
 
 | Prerequisite | Status |
 |---|---|
 | All tests passing (Go, JS, Rust) | YES |
-| CI green on `main` | YES (runs `51013909528`, `51013909356` on `7ce53bb`) |
+| CI green on `main` | YES (run `51017349395` on `7731805`; run `51129737996` on `83e6e1a`) |
 | Security scans recorded | YES (PR #33 merged) |
-| Documentation current | YES |
+| Documentation current | YES (includes Quick Demo, PR #36) |
 | Governance applied | YES |
-| No premature version/tag/release | YES |
+| Release published | YES — `v0.1.0` |
 | Known limitations documented | YES |
 | Owner-approved waivers documented | YES |
-
-**Version proposal:** The CHANGELOG has all entries under `## Unreleased`. When the owner is ready to release, the recommended first version is `0.1.0` (pre-1.0, reflecting the project's current state as a working conformance tool without guaranteed API stability). The owner should decide the version number and release timing.
-
-**No release has been created.** The owner must approve and create any release.
+| One-command demo | YES — `./demo.sh` verified (158 field comparisons, 0 discrepancies) |
 
 ---
 
-## 9. Open PRs Awaiting Owner Action
+## 9. Merged PRs (Post-Release)
 
-None. All PRs (#32, #33, #34) merged as of 2026-12-22.
+| PR | Title | Merge SHA | Date |
+|---|---|---|---|
+| #32 | docs: reconcile stale baselines and label historical snapshots | `3ff3650` | 2026-12-22 |
+| #33 | docs(security): record Go 1.25.13 govulncheck, OSV-Scanner, and full verification | `52ccc5b` | 2026-12-22 |
+| #34 | docs(governance): add dated repository readiness assessment | `7ce53bb` | 2026-12-22 |
+| #35 | docs: update readiness assessment and changelog for v0.1.0 release | `7731805` | 2026-12-22 |
+| #36 | feat: add one-command Testnet cross-SDK demonstration | `83e6e1a` | 2026-12-22 |
 
 ---
 
@@ -163,23 +181,45 @@ None. All PRs (#32, #33, #34) merged as of 2026-12-22.
 
 1. **Independent security audit** — not performed; owner decides if needed (deferred, not a release blocker).
 2. **Independent review enforcement** — 0 required approvals is correct for sole-maintainer but noted as a governance gap for any future collaborators.
+3. **Network eligibility confirmation** — the project processes authentic Testnet data but does not deploy contracts or submit transactions; organizer confirmation has not been obtained.
 
 ---
 
 ## 11. Clean-Clone Verification (2026-12-22)
 
-Performed against `main` at `7ce53bb` in a fresh `git clone` with no prior build artifacts.
+### Pre-release verification (baseline `7ce53bb`)
+
+Performed against `main` at `7ce53bb` in a fresh `git clone` with no prior build artifacts. All checks passed: 13/13 Go packages, 11/11 JS tests, 9/9 Rust tests, mdBook clean, CI runs `51013909528` and `51013909356` both succeeded.
+
+### Post-release verification (tag `v0.1.0` → `7731805`)
+
+Performed in `/tmp/clean_clone_verify_v010/repo` (fresh clone, no prior artifacts).
+Toolchains: Go 1.25.1, Node.js v24.21.0, Rust 1.97.1, Cargo 1.97.1.
 
 | Step | Result |
 |---|---|
-| `git clone` + verify HEAD = `7ce53bb` | PASS |
-| Working tree clean | YES |
-| `npm ci` (js-xdr-adapter) | 0 vulnerabilities |
-| `cargo build --locked` (rust-xdr-adapter) | Compiled |
-| `go test ./... -count=1` (Go 1.25.13) | 13/13 passed |
-| `npm run check && npm test` (js-xdr-adapter) | 11/11 passed |
-| `cargo fmt --check && cargo check --locked && cargo test --locked` (rust-xdr-adapter) | 9/9 passed |
-| `mdbook build` (v0.5.4) | 0 warnings |
-| `workbench-worker help` / `version` | `workbench-worker dev (sdk v0.9.0)` |
-| CI on `main` (run `51013909528`) | SUCCESS |
-| CI mdBook (run `51013909356`) | SUCCESS |
+| `git clone` + checkout `v0.1.0` | PASS — HEAD = `7731805` |
+| JS `npm ci && npm run check && npm test` | PASS — 11/11 tests, 0 audit vulns |
+| Rust `cargo fmt --check && cargo check --locked && cargo test --locked && cargo build --release --locked` | PASS — 9/9 tests |
+| `go mod verify` | PASS |
+| `gofmt -l .` | PASS — 0 unformatted files |
+| `go vet ./...` | PASS |
+| `go build ./...` | PASS |
+| `workbench-worker help` / `version` | PASS — `workbench-worker dev (sdk v0.9.0)` |
+| `go-ingest-adapter help` | PASS |
+| `go test ./... -count=1` | PASS — 13/13 packages |
+| `go test -race ./... -count=1` | PASS — 13/13 packages |
+| `mdbook build` | PASS — 0 warnings |
+| Secrets/large binary check | PASS — 0 `.xdr`, `.env`, or `.key` files |
+| Generated files check | PASS — no `node_modules/`, `target/`, or `book/` committed |
+
+**All 19 verification steps passed.** No failures, no skips, no secrets, no generated files committed.
+
+### Post-demo verification (one-command demo, `main` at `83e6e1a`)
+
+| Step | Result |
+|---|---|
+| `./demo.sh` from development checkout | PASS — match, 158 field comparisons, 0 discrepancies |
+| `go test ./... -count=1` after demo changes | PASS — 13/13 packages |
+| Testnet tx hashes verified against Horizon | 3/3 return HTTP 200 |
+| CI on `main` (run `51129737996`) | SUCCESS |
