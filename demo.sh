@@ -80,9 +80,10 @@ case "$GO_MAJOR:$GO_MINOR" in
 esac
 if [ "$GO_MAJOR" -lt 1 ] || { [ "$GO_MAJOR" -eq 1 ] && [ "$GO_MINOR" -lt 25 ]; }; then
     fail "Go 1.25+ required (found: $(go version))"
-fi"
+fi
 
-NODE_VERSION_NUMBER="$(node --version)"
+NODE_VERSION_DISPLAY="$(node --version)"
+NODE_VERSION_NUMBER="$NODE_VERSION_DISPLAY"
 NODE_VERSION_NUMBER="${NODE_VERSION_NUMBER#v}"
 NODE_MAJOR="${NODE_VERSION_NUMBER%%.*}"
 case "$NODE_MAJOR" in
@@ -90,7 +91,8 @@ case "$NODE_MAJOR" in
 esac
 [ "$NODE_MAJOR" -ge 24 ] || fail "Node.js 24+ required (found: $(node --version))"
 
-RUST_VERSION_NUMBER=$(rustc --version | awk '{print $2}')
+RUST_VERSION_DISPLAY="$(rustc --version)"
+RUST_VERSION_NUMBER=$(printf '%s\n' "$RUST_VERSION_DISPLAY" | awk '{print $2}')
 RUST_MAJOR="${RUST_VERSION_NUMBER%%.*}"
 RUST_REMAINDER="${RUST_VERSION_NUMBER#*.}"
 RUST_MINOR="${RUST_REMAINDER%%.*}"
@@ -103,7 +105,7 @@ fi
 
 [ -f "$MANIFEST" ] || fail "Demo manifest not found: $MANIFEST"
 
-ok "Prerequisites satisfied (Go $(go version | awk '{print $3}'), Node.js $(node --version), Rust $(rustc --version | awk '{print $2}'))"
+ok "Prerequisites satisfied (Go $GO_VERSION_LABEL, Node.js $NODE_VERSION_DISPLAY, Rust $RUST_VERSION_NUMBER)"
 
 # --- Create isolated working directory ---
 
