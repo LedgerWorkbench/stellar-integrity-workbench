@@ -11,7 +11,7 @@ All notable changes to Stellar Integrity Workbench are documented in this file.
 - Run the authentic Testnet demo inside the required `Go Core Verification` job so branch protection covers the end-to-end demo.
 
 ### Documentation
-- Reconcile repository readiness and project status with the PR #37 post-release baseline.
+- Reconcile repository status and readiness records with the PR #38 merge commit and its post-merge CI results.
 
 ## 0.1.0 — 2026-12-22
 
