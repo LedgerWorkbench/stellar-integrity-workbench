@@ -780,5 +780,90 @@ Segment 1 output's lowest checkpoint entry was ledger `65824767` with hash `0fc0
 - **Go govulncheck context:** the earlier `govulncheck -show verbose ./...` run under Go 1.25.13 reported zero vulnerabilities in called imported packages, 20 vulnerabilities in required modules for which it did not find calling code, and the separate Windows-specific standard-library finding `GO-2026-6604`. Its exit code was **3**. This does not establish that the full Go module graph is vulnerability-free.
 - **Triage conclusion:** npm and Rust lockfiles have zero findings in the recorded scans. The Go module graph contains advisory records, but the affected import paths were not observed in the tested Linux/Windows application package closures. Classify these as **module-graph advisories with no affected application packages observed in the tested closures**, not as universally false positives or resolved vulnerabilities. Do not bulk-upgrade transitive dependencies solely to make the OSV module inventory empty. Preserve the existing Stellar SDK and XDR pins unless a specific, reachable defect justifies a reviewed change.
 - **Verification boundary:** all scan and package-closure results above are operator-reported local evidence. No source, dependency, CI, GitHub security setting, or workflow file was changed by this scan. No new test or post-merge CI success is claimed.
-- **Exact next task:** repeat `go list -deps -test` reachability checks and `govulncheck` with Go **1.25.13**, pinned to this repository revision; record exact commands, versions, timestamps, and exit codes. Then review `GO-2026-6604` and any package-closure changes under supported platform/build-tag configurations.
+- **Exact next task:** ~~repeat `go list -deps -test` reachability checks and `govulncheck` with Go **1.25.13**~~ — completed below.
 - **Unresolved:** `GO-2026-6604`; Go module-graph advisory applicability outside the tested package closures; independent security audit; independent review enforcement; final release-readiness review/freeze.
+
+
+---
+
+## Go 1.25.13 Dependency Scan and Reachability Verification — 2026-12-22
+
+- **Scan baseline:** `main` at `3ff3650` (PR #32 merged). Scan date: `2026-12-22T08:31:40Z`.
+- **Go version:** `go1.25.13 linux/amd64` (CI-pinned toolchain, locally installed via `golang.org/dl`).
+- **govulncheck:** `v1.11.0`, vulnerability database updated `2026-12-16T21:59:06Z`.
+
+### govulncheck results (Go 1.25.13 standard library)
+
+Command: `govulncheck -show verbose ./...` with `GOROOT` set to Go 1.25.13.
+
+- **Symbol-level findings (code is affected):** `1` — **GO-2026-6604** (`os.Root.Mkdir` can follow junctions out of root on Windows; fixed in `go1.26.9`, no fix in `go1.25.x`; platform: `windows` only).
+  - Affected call sites: `evidence.WriteBundle` → `os.Root.Mkdir`, `os.Root.RemoveAll`, `os.Root.OpenRoot`, `os.Root.Lstat`; `evidence.WriteComparisonReportV2` → `os.Root.Remove`.
+  - **Disposition:** Windows-specific. CI runs Ubuntu 24.04. The project documents `ProcessRunner` isolation limits in `SECURITY.md` and does not claim Windows platform support in CI. This advisory is not fixable within the `go1.25.x` release series. Accepted as a documented, platform-specific residual risk.
+- **Package-level findings:** `0`.
+- **Module-level findings (code does not appear to call):** `19` standard-library advisories, all fixed in `go1.26.x` only (not backported to `go1.25.x`). These affect `net/http`, `net/http/httputil`, `mime/multipart`, `net/textproto`, `crypto/tls`, `crypto/x509`, `html/template`, and `net/url` modules. None were found in called code paths.
+- **Exit code:** `3` (findings reported).
+
+### Application package-closure checks (Go 1.25.13)
+
+Previously recorded checks used Go 1.25.1. These repeat the analysis with the CI-pinned Go 1.25.13.
+
+| Configuration | Advisory-affected packages in closure |
+|---|---|
+| `GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go1.25.13 list -deps ./...` | **0** |
+| `GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go1.25.13 list -deps ./...` | **0** |
+| `go1.25.13 list -deps -test ./...` | **0** |
+
+Checked prefixes: `aws-sdk-go`, `go-jose`, `opentelemetry`, `x/crypto`, `x/net`. Zero matches across all configurations, consistent with the Go 1.25.1 results recorded earlier. The previously recorded 20 module-graph advisories are confirmed as **module-graph advisories with no affected application packages observed in the tested closures** under Go 1.25.13.
+
+### OSV-Scanner results (2026-12-22)
+
+- **OSV-Scanner:** `v2.7.1` (`osv-scalibr 0.5.3`).
+- **Packages scanned:** 174 total (41 npm, 36 Cargo, 97 Go module graph).
+- **npm:** `0` findings.
+- **Cargo:** `0` findings.
+- **Go:** `26` unique advisory IDs across Go module-graph packages.
+- **Exit code:** `1` (findings reported; not a scanner execution failure).
+
+### npm audit and cargo audit (2026-12-22)
+
+- **npm audit** (`adapters/js-xdr-adapter/`): `0` vulnerabilities (info: 0, low: 0, moderate: 0, high: 0, critical: 0).
+- **cargo audit** (`adapters/rust-xdr-adapter/`, cargo-audit with 1673 advisories): `0` vulnerabilities across 36 locked crates.
+
+### Full local verification (2026-12-22)
+
+All commands run against `main` at `3ff3650`:
+
+- `gofmt -l .`: clean (0 unformatted files).
+- `go mod verify`: all modules verified.
+- `go vet ./...`: passed.
+- `go build ./...`: passed.
+- `go test ./... -count=1`: 13/13 Go test packages passed.
+- `go test -race ./... -count=1`: 13/13 Go test packages passed (`cmd/workbench-worker` 163.677s).
+- `(cd adapters/js-xdr-adapter && npm ci && npm run check && npm test)`: 11/11 passed.
+- `(cd adapters/rust-xdr-adapter && cargo fmt --check && cargo check --locked && cargo test --locked && cargo build --release --locked)`: 9/9 passed, release build succeeded.
+- `git diff --check`: clean.
+- `mdbook build` (`v0.5.4`): exit 0, zero warnings.
+- `workbench-worker help` / `version`: exit 0, correct output.
+- `go-ingest-adapter help` / `version`: exit 0, correct output.
+- Secrets scan (tracked files): 0 real secrets found (only test-pattern strings in `reportsafety` test files).
+
+### Security scan summary
+
+| Ecosystem | Scanner | Version | Findings | Reachable |
+|---|---|---|---|---|
+| Go (std lib) | govulncheck | v1.11.0 | 1 symbol (GO-2026-6604, Windows-only) + 19 module-level | 1 (Windows platform only) |
+| Go (modules) | govulncheck + go list | Go 1.25.13 | 0 in application package closure | 0 |
+| Go (modules) | OSV-Scanner | 2.7.1 | 26 unique advisory IDs | 0 (not in application closure) |
+| npm | npm audit | npm 11.19.0 | 0 | 0 |
+| npm | OSV-Scanner | 2.7.1 | 0 | 0 |
+| Cargo | cargo audit | 0.22.2 | 0 | 0 |
+| Cargo | OSV-Scanner | 2.7.1 | 0 | 0 |
+| Secrets | grep patterns | — | 0 real secrets | — |
+
+### Disposition
+
+- **GO-2026-6604:** Accepted as documented Windows-specific residual risk. Not fixable in `go1.25.x`. CI uses Ubuntu 24.04; Windows is not a CI-tested platform.
+- **Go module-graph advisories:** Classified as module-graph advisories with no affected application packages observed in the tested closures under Go 1.25.13 across Linux/amd64, Windows/amd64, and test configurations. Stellar SDK and XDR pins preserved.
+- **npm and Cargo:** Clean — zero findings across all scanners.
+- **No independent security audit** has been performed. This scan does not constitute one.
+- **Unresolved:** independent security audit; independent review enforcement; final release-readiness review/freeze.
