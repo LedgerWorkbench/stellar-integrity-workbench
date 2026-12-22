@@ -20,7 +20,7 @@ Run a single command to download an authentic Stellar Testnet ledger and verify 
 ./demo.sh
 ```
 
-**Prerequisites:** Go 1.25+, Node.js 24+, Rust 1.87+ (stable), `curl`, `zstd`, `sha256sum`, and internet access.
+**Prerequisites:** Go 1.25+, Node.js 24+, Rust 1.87+ (stable), Python 3, `curl`, `zstd`, `awk`, and internet access. For SHA-256 verification, the script uses `sha256sum` on Linux or `shasum -a 256` on macOS. On macOS, install `zstd` with `brew install zstd` when it is not already available.
 
 **What it does:**
 
