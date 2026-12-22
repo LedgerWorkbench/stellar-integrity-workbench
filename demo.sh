@@ -6,7 +6,7 @@
 # Go, JavaScript, and Rust SDK decoders.
 #
 # Usage:  ./demo.sh
-# Prerequisites: Go 1.25+, Node.js 24+, Rust 1.87+ (stable), curl, zstd, sha256sum
+# Prerequisites: Go 1.25+, Node.js 24+, Rust 1.87+ (stable), curl, zstd, Python 3, awk, and sha256sum or shasum
 
 set -euo pipefail
 
@@ -54,17 +54,52 @@ trap cleanup EXIT
 
 info "Checking prerequisites"
 
-for cmd in go node npm cargo rustc curl zstd sha256sum; do
+for cmd in go node npm cargo rustc curl zstd python3 awk; do
     command -v "$cmd" >/dev/null 2>&1 || fail "Required command not found: $cmd"
 done
 
-GO_VERSION=$(go version | grep -oP 'go1\.\K[0-9]+' | head -1)
-[ "$GO_VERSION" -ge 25 ] 2>/dev/null || fail "Go 1.25+ required (found: $(go version))"
+if ! command -v sha256sum >/dev/null 2>&1 && ! command -v shasum >/dev/null 2>&1; then
+    fail "A SHA-256 utility is required (sha256sum on Linux or shasum on macOS)"
+fi
 
-NODE_MAJOR=$(node --version | grep -oP 'v\K[0-9]+')
-[ "$NODE_MAJOR" -ge 24 ] 2>/dev/null || fail "Node.js 24+ required (found: $(node --version))"
+sha256_file() {
+    if command -v sha256sum >/dev/null 2>&1; then
+        sha256sum "$1" | awk '{print $1}'
+    else
+        shasum -a 256 "$1" | awk '{print $1}'
+    fi
+}
 
-ok "Prerequisites satisfied"
+GO_VERSION_LABEL=$(go version | awk '{print $3}')
+GO_VERSION_NUMBER="${GO_VERSION_LABEL#go}"
+GO_MAJOR="${GO_VERSION_NUMBER%%.*}"
+case "$GO_MAJOR" in
+    ''|*[!0-9]*) fail "Could not parse Go version: $(go version)" ;;
+esac
+[ "$GO_MAJOR" -ge 25 ] || fail "Go 1.25+ required (found: $(go version))"
+
+NODE_VERSION_NUMBER="$(node --version)"
+NODE_VERSION_NUMBER="${NODE_VERSION_NUMBER#v}"
+NODE_MAJOR="${NODE_VERSION_NUMBER%%.*}"
+case "$NODE_MAJOR" in
+    ''|*[!0-9]*) fail "Could not parse Node.js version: $(node --version)" ;;
+esac
+[ "$NODE_MAJOR" -ge 24 ] || fail "Node.js 24+ required (found: $(node --version))"
+
+RUST_VERSION_NUMBER=$(rustc --version | awk '{print $2}')
+RUST_MAJOR="${RUST_VERSION_NUMBER%%.*}"
+RUST_REMAINDER="${RUST_VERSION_NUMBER#*.}"
+RUST_MINOR="${RUST_REMAINDER%%.*}"
+case "$RUST_MAJOR:$RUST_MINOR" in
+    *[!0-9:]*|:*) fail "Could not parse Rust version: $(rustc --version)" ;;
+esac
+if [ "$RUST_MAJOR" -lt 1 ] || { [ "$RUST_MAJOR" -eq 1 ] && [ "$RUST_MINOR" -lt 87 ]; }; then
+    fail "Rust 1.87+ required (found: $(rustc --version))"
+fi
+
+[ -f "$MANIFEST" ] || fail "Demo manifest not found: $MANIFEST"
+
+ok "Prerequisites satisfied (Go $(go version | awk '{print $3}'), Node.js $(node --version), Rust $(rustc --version | awk '{print $2}'))"
 
 # --- Create isolated working directory ---
 
@@ -93,7 +128,7 @@ COMPRESSED_FILE="$DEMO_DIR/$LEDGER_SEQ.xdr.zst"
 curl -fsSL --max-filesize "$MAX_DOWNLOAD_BYTES" -o "$COMPRESSED_FILE" "$ARCHIVE_URL" \
     || fail "Download failed (network unavailable or source moved)"
 
-ACTUAL_COMPRESSED_SHA256=$(sha256sum "$COMPRESSED_FILE" | awk '{print $1}')
+ACTUAL_COMPRESSED_SHA256=$(sha256_file "$COMPRESSED_FILE")
 [ "$ACTUAL_COMPRESSED_SHA256" = "$COMPRESSED_SHA256" ] \
     || fail "Compressed SHA-256 mismatch: expected $COMPRESSED_SHA256, got $ACTUAL_COMPRESSED_SHA256"
 
@@ -124,7 +159,7 @@ ACTUAL_SIZE=$(wc -c < "$LCM_FILE")
 [ "$ACTUAL_SIZE" -eq "$EXTRACTED_SIZE" ] \
     || fail "Size mismatch: expected $EXTRACTED_SIZE bytes, got $ACTUAL_SIZE"
 
-ACTUAL_SHA256=$(sha256sum "$LCM_FILE" | awk '{print $1}')
+ACTUAL_SHA256=$(sha256_file "$LCM_FILE")
 [ "$ACTUAL_SHA256" = "$EXTRACTED_SHA256" ] \
     || fail "SHA-256 mismatch: expected $EXTRACTED_SHA256, got $ACTUAL_SHA256"
 
