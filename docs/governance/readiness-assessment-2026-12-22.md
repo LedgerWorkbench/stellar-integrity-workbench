@@ -1,6 +1,6 @@
 # Repository Readiness Assessment — 2026-12-22
 
-**Baseline:** `main` at `3ff3650` (PR #32 merged 2026-12-22).
+**Baseline:** `main` at `7ce53bb` (PR #34 merged 2026-12-22; PRs #32, #33, #34 all integrated).
 **Assessor:** Repository owner session, 2026-12-22.
 **Purpose:** Dated snapshot of repository readiness across engineering, security, documentation, governance, and release gates.
 
@@ -139,8 +139,8 @@
 | Prerequisite | Status |
 |---|---|
 | All tests passing (Go, JS, Rust) | YES |
-| CI green on `main` | YES (run `51011517296`) |
-| Security scans recorded | YES (pending PR #33 merge) |
+| CI green on `main` | YES (runs `51013909528`, `51013909356` on `7ce53bb`) |
+| Security scans recorded | YES (PR #33 merged) |
 | Documentation current | YES |
 | Governance applied | YES |
 | No premature version/tag/release | YES |
@@ -155,16 +155,31 @@
 
 ## 9. Open PRs Awaiting Owner Action
 
-| PR | Title | CI | Action |
-|---|---|---|---|
-| [#33](https://github.com/LedgerWorkbench/stellar-integrity-workbench/pull/33) | docs(security): record Go 1.25.13 govulncheck, OSV-Scanner, and full verification | PASSED | Review and merge |
+None. All PRs (#32, #33, #34) merged as of 2026-12-22.
 
 ---
 
 ## 10. Remaining Owner Decisions
 
-1. **Merge PR #33** — security scan evidence.
-2. **Version number** — `0.1.0` recommended, owner decides.
-3. **Release timing** — owner decides when/whether to tag and release.
-4. **Independent security audit** — not performed; owner decides if needed.
-5. **Independent review enforcement** — 0 required approvals is correct for sole-maintainer but noted as a governance gap for any future collaborators.
+1. **Independent security audit** — not performed; owner decides if needed (deferred, not a release blocker).
+2. **Independent review enforcement** — 0 required approvals is correct for sole-maintainer but noted as a governance gap for any future collaborators.
+
+---
+
+## 11. Clean-Clone Verification (2026-12-22)
+
+Performed against `main` at `7ce53bb` in a fresh `git clone` with no prior build artifacts.
+
+| Step | Result |
+|---|---|
+| `git clone` + verify HEAD = `7ce53bb` | PASS |
+| Working tree clean | YES |
+| `npm ci` (js-xdr-adapter) | 0 vulnerabilities |
+| `cargo build --locked` (rust-xdr-adapter) | Compiled |
+| `go test ./... -count=1` (Go 1.25.13) | 13/13 passed |
+| `npm run check && npm test` (js-xdr-adapter) | 11/11 passed |
+| `cargo fmt --check && cargo check --locked && cargo test --locked` (rust-xdr-adapter) | 9/9 passed |
+| `mdbook build` (v0.5.4) | 0 warnings |
+| `workbench-worker help` / `version` | `workbench-worker dev (sdk v0.9.0)` |
+| CI on `main` (run `51013909528`) | SUCCESS |
+| CI mdBook (run `51013909356`) | SUCCESS |
