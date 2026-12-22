@@ -1,7 +1,7 @@
 # Project Status: Stellar Integrity Workbench
 
 **Repository:** `LedgerWorkbench/stellar-integrity-workbench`
-**Current `main` HEAD at this status update's base:** `3ce4e3219c8fcdaf829be51b28fe32eee47bb94e` (PR #28 merged; PR #27 merge commit: `3d41b0e4b2f26be5c709d43fdc28a58faa8fad5d`; PR #26 merge commit: `f9b8d85fb40fe10dfe864c5a179f6bd6c73fd5d1`; PR #25 merge commit: `3be42b5bd7141c56a679e90613d79406fea581e5`; PR #24 merge commit: `4071cdf946b3f1020986c44819584d36dd88d3bc`)
+**Current `main` HEAD at this status update's base:** `1e4700563821d2067e040a84d1f30d19a43c3132` (PR #31 merged 2026-12-11; PR #30 merge commit: `570ba5f9db86065c94f903402bbc4edeb11c3be3`; PR #29 merge commit: `cf9cd2f`; Core Engine CI run `48795557666` `completed / success`)
 **Phase 9 Integration Baseline (`main`, PR #4 Merged):** `ccbd60eb91f2f70017a5044b2f464e08455bef43`
 **Phase 6 Baseline (`feat/core-engine-foundation`):** `620d8f3c0a627f693060d97a523cc27575ef5c6a` (unchanged)
 **Phase 7 Baseline (`feat/js-adapter-conformance`):** `41d59c8d497de65ef502a98fd34c2d4c65c9c628` (unchanged)

@@ -1,5 +1,7 @@
 # Repository Governance & Policy Audit (Unit B2)
 
+> **Historical snapshot.** This audit was conducted on 2026-12-11 at `main` HEAD `a77f95e7` (PR #8), before governance settings were applied. The findings below (no branch protection, no rulesets, missing community files) were subsequently addressed in PR #13 (ruleset `Protect main` #29261518, community health files, repository metadata). For the current governance posture, see `PROJECT-STATUS.md` Section "Post-Phase-9 Governance Implementation — Unit B2 Follow-Up."
+
 - **Repository:** `LedgerWorkbench/stellar-integrity-workbench`
 - **Audited `main` HEAD:** `a77f95e7c5066f6539e9291259d6dfb34f9fca4f` (PR #8 merged `2026-12-11T04:16:53Z`; `Core Engine CI` run #48 `48712041738` `completed` / `success`)
 - **Date:** 2026-12-11

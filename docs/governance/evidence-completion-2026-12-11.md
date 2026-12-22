@@ -1,5 +1,7 @@
 # Evidence Completion Review: Comparators, Dependencies and Public Claims
 
+> **Superseded in part.** This review was conducted on 2026-12-11 at `main` baseline `3d41b0e` (PR #27). Its statement that "a full vulnerability scan of all Go, npm and Cargo resolved packages was not executed" was subsequently addressed: OSV-Scanner 2.7.1 scanned 174 packages (41 npm, 36 Cargo, 97 Go), npm audit reported 0 vulnerabilities, cargo audit 0.22.2 reported 0 vulnerabilities, and govulncheck found 0 vulnerabilities in called imported packages. Full scan evidence is recorded in `PROJECT-STATUS.md` Section "Full Dependency Scan and Reachability Reconciliation — 2026-12-11" and the PR #31 reconciliation. The comparator assessment and claim ledger sections below remain current.
+
 - **Repository:** `LedgerWorkbench/stellar-integrity-workbench`
 - **Review date:** 2026-12-11
 - **Baseline:** `3d41b0e4b2f26be5c709d43fdc28a58faa8fad5d` (`main`, after PR #27)
