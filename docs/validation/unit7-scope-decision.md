@@ -4,7 +4,7 @@
 - **Branch:** `feat/phase9-operation-conformance`
 - **Reviewed HEAD:** `e16e70fae162d3a5654a5d9969a9a87242fcfb80` (green `Core Engine CI` run `48647635048`, run #27)
 - **Date:** 2026-12-10
-- **Status:** Unit 7 **FORMALLY COMPLETE.** Phase 9 Unit 8 is the next authorized unit and has **not** started.
+- **Status:** Unit 7 **FORMALLY COMPLETE.** Phase 9 Unit 8 was subsequently completed and merged into `main` via [PR #4](https://github.com/LedgerWorkbench/stellar-integrity-workbench/pull/4) (`ccbd60eb`, 2026-12-10). All Phase 9 Units 0–8 are now integrated into `main`.
 
 ---
 
