@@ -12,6 +12,33 @@
 
 ---
 
+## Quick Demo
+
+Run a single command to download an authentic Stellar Testnet ledger and verify three-adapter cross-SDK parity:
+
+```bash
+./demo.sh
+```
+
+**Prerequisites:** Go 1.25+, Node.js 24+, Rust 1.87+ (stable), `curl`, `zstd`, `sha256sum`, and internet access.
+
+**What it does:**
+
+1. Downloads Testnet ledger `5818357` (Protocol 30, `LedgerCloseMetaV2`) from [AWS Public Blockchain](https://registry.opendata.aws/aws-public-blockchain/) (~25 KB compressed).
+2. Verifies the downloaded archive against its recorded SHA-256 digest.
+3. Extracts the standalone `LedgerCloseMeta` XDR binary and verifies its exact size (`350,076` bytes) and SHA-256.
+4. Builds the workbench worker and all three adapters from source.
+5. Runs a three-way `decode_ledger_operations` (`ops-1`) comparison across `go-ingest` (Go SDK v0.9.0), `js-xdr` (@stellar/stellar-sdk 17.4.0), and `rust-xdr` (stellar-xdr 30.0.0).
+6. Reports the comparison outcome, field comparison count, discrepancy count, and verified transaction references.
+
+**Expected output:** `match` with `158` field comparisons, `0` discrepancies. The ledger contains 20 transactions including two `EXTEND_FOOTPRINT_TTL` (operation type 25) operations with verified Testnet transaction hashes.
+
+**Authentic vs. synthetic:** This demo uses real Testnet network data retrieved at runtime. It requires internet access to download the fixture from AWS. The offline test suite (`go test ./... -count=1`) runs entirely without network access using synthetic fixtures — see [Testing & Validation](#testing--validation).
+
+**Limitations:** The comparison evaluates `OperationSemanticProjection` (`ops-1`) fields only; non-projected raw XDR fields are outside projection scope. The fixture is a Testnet capture, not Pubnet. Raw XDR binaries are not committed to Git.
+
+---
+
 ## Why Cross-SDK Verification Matters
 
 Stellar infrastructure relies on independent Go, JavaScript/TypeScript, and Rust SDKs decoding the same `LedgerCloseMeta` XDR across evolving protocol versions (`LedgerCloseMeta` V0/V1/V2, classic/fee-bump/Soroban transactions, parallel execution phases, and `TransactionMeta` V0–V4). Subtle decoder or projection divergences—especially across historical protocol transitions or operation-level results—can go unnoticed when only ledger header hashes are checked.

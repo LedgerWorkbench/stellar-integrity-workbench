@@ -1,0 +1,72 @@
+{
+  "schema_version": "1.0.0",
+  "case_id": "case_testnet-5818357-ops1",
+  "title": "Testnet Ledger 5818357 — Protocol 30 LedgerCloseMetaV2 with EXTEND_FOOTPRINT_TTL (ops-1)",
+  "summary": "Authentic Testnet ledger 5818357 (Protocol 30, LedgerCloseMetaV2) containing 20 transactions including 2 EXTEND_FOOTPRINT_TTL (operation type 25) operations at tx_index=7 and tx_index=16. Retrieved from AWS Public Blockchain v1.1/stellar/ledgers/testnet archive. Used for three-adapter ops-1 cross-SDK conformance verification.",
+  "classification": "verified_ledger_sample",
+  "source": {
+    "kind": "galexie_archive",
+    "url": "https://aws-public-blockchain.s3.amazonaws.com/v1.1/stellar/ledgers/testnet/2025-12-18/FFA81BFF--5760000-5823999/FFA7380A--5818357.xdr.zst",
+    "retrieved_at": "2026-12-03T00:00:00Z",
+    "notes": "Retrieved from AWS Public Blockchain Testnet Galexie data lake (MIT-0 license). Compressed batch decompressed with zstd, then LedgerCloseMeta extracted via tools/extract-ledger-meta."
+  },
+  "network": {
+    "name": "Test SDF Network ; September 2015",
+    "protocol_version": 30,
+    "ledger_sequence": 5818357
+  },
+  "input": {
+    "format": "LedgerCloseMeta",
+    "encoding": "xdr_binary",
+    "sha256": "beb49ed5c832db9afbf58daef37f50f7d1691a99bb9cc6cfc966913a99ddfa09",
+    "byte_length": 350076,
+    "object_path": "lcm_5818357.xdr"
+  },
+  "expectations": [
+    {
+      "assertion_id": "assertion_ledger-seq-5818357",
+      "kind": "ledger_sequence_equals",
+      "expected": 5818357,
+      "description": "Ledger sequence must equal 5818357"
+    },
+    {
+      "assertion_id": "assertion_tx-count-20",
+      "kind": "transaction_count_equals",
+      "expected": 20,
+      "description": "Transaction count must equal 20"
+    },
+    {
+      "assertion_id": "assertion_extend-ttl-tx-5f20f7",
+      "kind": "transaction_hash_present",
+      "expected": "5f20f76980a2ba2b99045ef946a118f64cc3e84f58d19a1bfec65b4109e0cd59",
+      "description": "EXTEND_FOOTPRINT_TTL transaction at tx_index=7 must be present"
+    },
+    {
+      "assertion_id": "assertion_extend-ttl-tx-63d700",
+      "kind": "transaction_hash_present",
+      "expected": "63d700d45dfc81e80dce2b666e5bf0f24f9b114e483f29f7fdabc7c141318972",
+      "description": "EXTEND_FOOTPRINT_TTL transaction at tx_index=16 must be present"
+    },
+    {
+      "assertion_id": "assertion_input-hash",
+      "kind": "input_hash_equals",
+      "expected": "beb49ed5c832db9afbf58daef37f50f7d1691a99bb9cc6cfc966913a99ddfa09",
+      "description": "Input SHA-256 must match recorded integrity digest"
+    }
+  ],
+  "implementation_context": {
+    "stellar_core_version": null,
+    "sdk_versions": {
+      "go-stellar-sdk": "v0.9.0",
+      "stellar-sdk-js": "17.4.0",
+      "stellar-xdr-rs": "30.0.0"
+    },
+    "indexer_version": null
+  },
+  "limitations": [
+    "Raw .xdr binary is not committed to Git; retrieved at runtime from AWS Public Blockchain.",
+    "This is a Testnet capture, not Pubnet.",
+    "Archive normalization replaces nested TransactionMeta with TransactionMetaV4; outer LedgerCloseMetaV2 is preserved.",
+    "ops-1 comparison requires tx_processing <= 32, ops <= 200, and <= 24 KiB canonical projection."
+  ]
+}
