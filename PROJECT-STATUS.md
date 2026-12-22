@@ -9,6 +9,7 @@
 **Tag:** `v0.1.0` (annotated `ed631bb` → `7731805`, PR #35 merge commit)
 **CI:** Core Engine CI run `51131523996` on `92d7218` — `completed / success`; mdBook run `51131523742` — `completed / success`
 **One-command demo:** `./demo.sh` — Testnet ledger 5818357, 158 field comparisons, 0 discrepancies, match (initial verified run on `83e6e1a`; portability and required-CI execution added in PR #38)
+**PR #38 candidate CI:** Core Engine CI run #102 (`51135528732`) on commit `bf7cca8` — `completed / success`; `./demo.sh` returned `match` with 158 field comparisons and 0 discrepancies; mdBook build passed.
 
 ### Post-release PRs
 

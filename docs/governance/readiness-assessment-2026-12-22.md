@@ -223,6 +223,7 @@ Toolchains: Go 1.25.1, Node.js v24.21.0, Rust 1.97.1, Cargo 1.97.1.
 - `Go Core Verification` is the required status check configured by the active `Protect main` ruleset. A demo failure therefore blocks the normal PR merge path.
 - The workflow installs `zstd` and uses the pinned Go, Node.js, and Rust toolchains. The script checks its runtime prerequisites and supports Linux `sha256sum` and macOS `shasum -a 256`.
 - The test remains a network-backed read-only integration check. It downloads a pinned public Testnet archive and compares the data locally; it does not submit a transaction or deploy a contract.
+- **PR #38 candidate-branch verification:** Commit `bf7cca857dda2fd42b7de3885b09a0d9ff442410` passed Core Engine CI run #102 (`51135528732`) on 2026-12-22. All 20 job steps completed successfully, including `Go Core Verification`, the authentic Testnet demo, and the mdBook build. The demo output was `match`, with `158` field comparisons and `0` discrepancies for Testnet ledger `5818357`. This validates the PR candidate commit; it does not change the assessment baseline of `main` at PR #37 (`92d7218`).
 
 ### Post-demo verification (one-command demo, `main` at `83e6e1a`)
 
