@@ -5,11 +5,11 @@
 ## Post-Release Status (2026-12-22)
 
 **Release:** `v0.1.0` — published 2026-12-22 ([GitHub Release](https://github.com/LedgerWorkbench/stellar-integrity-workbench/releases/tag/v0.1.0))
-**`main` HEAD at this status update:** `92d7218bc100ea80c6427b19ceeca22c009c8039` (PR #37 merged 2026-12-22; PR #36's demo verification baseline remains `83e6e1a`)
-**Tag:** `v0.1.0` (annotated `ed631bb` → `7731805`, PR #35 merge commit)
-**CI:** Core Engine CI run `51131523996` on `92d7218` — `completed / success`; mdBook run `51131523742` — `completed / success`
-**One-command demo:** `./demo.sh` — Testnet ledger 5818357, 158 field comparisons, 0 discrepancies, match (initial verified run on `83e6e1a`; portability and required-CI execution added in PR #38)
-**PR #38 candidate CI:** Core Engine CI run #102 (`51135528732`) on commit `bf7cca8` — `completed / success`; `./demo.sh` returned `match` with 158 field comparisons and 0 discrepancies; mdBook build passed.
+**Current `main` HEAD:** `5635e1476c52de2fd0d15f47ee428f53d04d1298` (PR #38 merged 2026-12-22)
+**Tag:** `v0.1.0` (annotated `ed631bb` → `7731805`, PR #35 merge commit; the release tag remains unchanged)
+**Post-merge CI:** Core Engine CI run #104 (`51137710846`) on `5635e14` — `completed / success`; the required `Go Core Verification` job, including the authentic Testnet demo step, passed. Documentation (mdBook) run #14 (`51137710924`) on the same commit — `completed / success`.
+**Testnet demo evidence:** PR #38 candidate commit `fa06aa6`, Core Engine CI run #103 (`51136230043`) — `completed / success`; demo outcome `match`, 158 field comparisons, 0 discrepancies on Testnet ledger 5818357. The post-merge run #104 then passed the same required demo step on current `main`.
+**Scope:** The demo is read-only. It downloads authentic Stellar Testnet ledger data and compares local SDK projections; it does not deploy a project contract or submit transactions.
 
 ### Post-release PRs
 
@@ -18,10 +18,11 @@
 | #35 | docs: update readiness assessment and changelog for v0.1.0 release | `7731805` |
 | #36 | feat: add one-command Testnet cross-SDK demonstration | `83e6e1a` |
 | #37 | docs: post-release readiness reconciliation | `92d7218` |
+| #38 | fix(demo): make Testnet verification portable and enforce it in CI | `5635e14` |
 
 ### Current readiness assessment
 
-See [`docs/governance/readiness-assessment-2026-12-22.md`](docs/governance/readiness-assessment-2026-12-22.md) for the full post-release assessment with clean-clone verification, CI evidence, and security scan results.
+See [`docs/governance/readiness-assessment-2026-12-22.md`](docs/governance/readiness-assessment-2026-12-22.md) for the current assessment at `5635e14`, including post-merge CI evidence, security scan results, and the read-only Testnet demo scope.
 
 ---
 

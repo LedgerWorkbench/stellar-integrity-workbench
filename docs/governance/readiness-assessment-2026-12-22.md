@@ -1,8 +1,8 @@
 # Repository Readiness Assessment — 2026-12-22
 
-> **Historical note:** This assessment incorporates the post-release state through PR #37. It preserves the original pre-release record and distinguishes the baseline used for the checks below from later repository activity.
+> **Historical note:** This assessment incorporates the post-release state through PR #38. It preserves the original pre-release record and distinguishes historical test baselines from verification performed on the current `main` commit.
 
-**Assessment baseline:** `main` at `92d7218bc100ea80c6427b19ceeca22c009c8039` (PR #37 merged 2026-12-22; PRs #32–#37 integrated). The clean-clone and initial demo results below identify their own tested commits and should not be read as tests performed at this baseline.
+**Assessment baseline:** `main` at `5635e1476c52de2fd0d15f47ee428f53d04d1298` (PR #38 merged 2026-12-22; PRs #32–#38 integrated).
 **Published release:** `v0.1.0` — tag `ed631bb` → `7731805` (PR #35 merge commit). GitHub Release: https://github.com/LedgerWorkbench/stellar-integrity-workbench/releases/tag/v0.1.0
 **Assessor:** Repository owner session, 2026-12-22.
 **Purpose:** Dated snapshot of repository readiness across engineering, security, documentation, governance, and release gates — updated post-release.
@@ -27,8 +27,10 @@
 | `go-ingest-adapter help` | PASS | Exit 0 |
 | CI on `main` (run `51017349395`) | SUCCESS | `7731805` (v0.1.0 tag target), Go 1.25.13 / Node.js 24.21.0 / Rust 1.97.1 |
 | CI on `main` (run `51129737996`) | SUCCESS | `83e6e1a` (PR #36 merge), Go 1.25.13 / Node.js 24.21.0 / Rust 1.97.1 |
-| CI on `main` (run `51131523996`) | SUCCESS | `92d7218` (PR #37 merge); latest post-reconciliation Core Engine CI |
-| `./demo.sh` (one-command Testnet demo) | PASS | 158 field comparisons, 0 discrepancies, Testnet ledger 5818357 |
+| CI on `main` (run `51131523996`) | SUCCESS | `92d7218` (PR #37 merge; historical pre-PR #38 baseline) |
+| CI on `main` (run `51137710846`) | SUCCESS | `5635e14` (PR #38 merge); required Go Core Verification, including the authentic Testnet demo step, passed |
+| Documentation CI on `main` (run `51137710924`) | SUCCESS | `5635e14` (PR #38 merge); mdBook build passed |
+| `./demo.sh` (one-command Testnet demo) | PASS | Candidate commit `fa06aa6`, CI run #103: 158 field comparisons, 0 discrepancies, Testnet ledger 5818357; required demo step also passed on merged `main` in run #104 |
 
 **Go toolchain:** Go 1.25.13 (CI-pinned), tested locally and in CI.
 
@@ -113,7 +115,7 @@
 | Issues | Enabled |
 | Releases | 1 — `v0.1.0` published 2026-12-22 (`ed631bb` → `7731805`) |
 | Tags | 1 — `v0.1.0` (annotated, targeting PR #35 merge commit) |
-| Stale branches (remote) | No stale branches identified at the PR #37 baseline; `fix/demo-portability-and-readiness` is the active PR #38 branch |
+| Stale branches (remote) | No stale branches identified at the post-PR #38 baseline; the PR #38 feature branch was deleted after merge |
 
 ---
 
@@ -176,6 +178,7 @@
 | #35 | docs: update readiness assessment and changelog for v0.1.0 release | `7731805` | 2026-12-22 |
 | #36 | feat: add one-command Testnet cross-SDK demonstration | `83e6e1a` | 2026-12-22 |
 | #37 | docs: post-release readiness reconciliation | `92d7218` | 2026-12-22 |
+| #38 | fix(demo): make Testnet verification portable and enforce it in CI | `5635e14` | 2026-12-22 |
 
 ---
 
@@ -183,7 +186,7 @@
 
 1. **Independent security audit** — not performed; owner decides if needed (deferred, not a release blocker).
 2. **Independent review enforcement** — 0 required approvals is correct for sole-maintainer but noted as a governance gap for any future collaborators.
-3. **Network eligibility confirmation** — the project processes authentic Testnet data but does not deploy contracts or submit transactions; organizer confirmation has not been obtained.
+3. **Submission scope disclosure** — the project processes authentic Stellar Testnet data in a read-only local demo. It does not deploy a project contract or submit transactions. Describe this behavior directly in the submission; do not characterize the project as an on-chain deployment.
 
 ---
 
@@ -223,7 +226,9 @@ Toolchains: Go 1.25.1, Node.js v24.21.0, Rust 1.97.1, Cargo 1.97.1.
 - `Go Core Verification` is the required status check configured by the active `Protect main` ruleset. A demo failure therefore blocks the normal PR merge path.
 - The workflow installs `zstd` and uses the pinned Go, Node.js, and Rust toolchains. The script checks its runtime prerequisites and supports Linux `sha256sum` and macOS `shasum -a 256`.
 - The test remains a network-backed read-only integration check. It downloads a pinned public Testnet archive and compares the data locally; it does not submit a transaction or deploy a contract.
-- **PR #38 candidate-branch verification:** Commit `bf7cca857dda2fd42b7de3885b09a0d9ff442410` passed Core Engine CI run #102 (`51135528732`) on 2026-12-22. All 20 job steps completed successfully, including `Go Core Verification`, the authentic Testnet demo, and the mdBook build. The demo output was `match`, with `158` field comparisons and `0` discrepancies for Testnet ledger `5818357`. This validates the PR candidate commit; it does not change the assessment baseline of `main` at PR #37 (`92d7218`).
+- **PR #38 candidate verification:** Commit `fa06aa64ac8e43fdc64325ccc916ed436d2fe0ad` passed Core Engine CI run #103 (`51136230043`) on 2026-12-22. All applicable job steps completed successfully, including Go module/format/vet/build/tests, JavaScript checks, Rust format/check/test/build, Go race tests, zstd installation, and the authentic Testnet demo. The demo output was `match`, with `158` field comparisons and `0` discrepancies for Testnet ledger `5818357`. This is candidate-commit evidence, distinct from the post-merge `main` checks below.
+- **Post-merge verification on current `main`:** Merge commit `5635e1476c52de2fd0d15f47ee428f53d04d1298` passed Core Engine CI run #104 (`51137710846`) on 2026-12-22. The required `Go Core Verification` job completed successfully, including the authentic Testnet demo step. Documentation (mdBook) workflow run #14 (`51137710924`) also completed successfully on the same commit.
+- **Current baseline:** The assessment baseline for this dated record is PR #38 merge commit `5635e14`; PR #37 (`92d7218`) and candidate runs #102/#103 are retained only as historical evidence, not as current-main verification.
 
 ### Post-demo verification (one-command demo, `main` at `83e6e1a`)
 
