@@ -1,7 +1,31 @@
 # Project Status: Stellar Integrity Workbench
 
 **Repository:** `LedgerWorkbench/stellar-integrity-workbench`
-**Current `main` HEAD at this status update's base:** `1e4700563821d2067e040a84d1f30d19a43c3132` (PR #31 merged 2026-12-11; PR #30 merge commit: `570ba5f9db86065c94f903402bbc4edeb11c3be3`; PR #29 merge commit: `cf9cd2f`; Core Engine CI run `48795557666` `completed / success`)
+
+## Post-Release Status (2026-12-22)
+
+**Release:** `v0.1.0` — published 2026-12-22 ([GitHub Release](https://github.com/LedgerWorkbench/stellar-integrity-workbench/releases/tag/v0.1.0))
+**Current `main` HEAD:** `83e6e1a8cf014ff74aed3c7beac9222a39c55101` (PR #36 merged 2026-12-22)
+**Tag:** `v0.1.0` (annotated `ed631bb` → `7731805`, PR #35 merge commit)
+**CI:** Core Engine CI run `51129737996` on `83e6e1a` — `completed / success`
+**One-command demo:** `./demo.sh` — Testnet ledger 5818357, 158 field comparisons, 0 discrepancies, match
+
+### Post-release PRs
+
+| PR | Title | Merge SHA |
+|---|---|---|
+| #35 | docs: update readiness assessment and changelog for v0.1.0 release | `7731805` |
+| #36 | feat: add one-command Testnet cross-SDK demonstration | `83e6e1a` |
+
+### Current readiness assessment
+
+See [`docs/governance/readiness-assessment-2026-12-22.md`](docs/governance/readiness-assessment-2026-12-22.md) for the full post-release assessment with clean-clone verification, CI evidence, and security scan results.
+
+---
+
+> **Historical development record below.** The following sections document the implementation phases and are preserved as a dated record. The header baselines below reflect the state at the time each section was last updated.
+
+**Historical `main` HEAD at prior status update's base:** `1e4700563821d2067e040a84d1f30d19a43c3132` (PR #31 merged 2026-12-11; PR #30 merge commit: `570ba5f9db86065c94f903402bbc4edeb11c3be3`; PR #29 merge commit: `cf9cd2f`; Core Engine CI run `48795557666` `completed / success`)
 **Phase 9 Integration Baseline (`main`, PR #4 Merged):** `ccbd60eb91f2f70017a5044b2f464e08455bef43`
 **Phase 6 Baseline (`feat/core-engine-foundation`):** `620d8f3c0a627f693060d97a523cc27575ef5c6a` (unchanged)
 **Phase 7 Baseline (`feat/js-adapter-conformance`):** `41d59c8d497de65ef502a98fd34c2d4c65c9c628` (unchanged)
