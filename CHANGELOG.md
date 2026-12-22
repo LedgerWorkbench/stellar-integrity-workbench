@@ -4,6 +4,10 @@ All notable changes to Stellar Integrity Workbench are documented in this file.
 
 ## Unreleased
 
+No unreleased changes.
+
+## 0.1.0 — 2026-12-22
+
 ### Added
 - **Corpus Manifest & Domain Model (Units 1–2):** Draft 2020-12 `schemas/corpus-manifest.schema.json` (`1.0.0`), `internal/corpus` validation and canonical relative path checks, and `internal/domain` types (`Case`, `Run`, `RunState`, `RunOutcome`, `AssertionExpectation`, `AssertionResult`, `SemanticProjection`).
 - **Local File Source (Unit 3):** `internal/source/localfile` with Go 1.25 `os.Root` confinement, non-blocking regular-file checks, bounded streaming reads (`DefaultMaxBytes = 64 MiB`), SHA-256 verification, and immutable `VerifiedInput`.
