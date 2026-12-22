@@ -73,10 +73,14 @@ sha256_file() {
 GO_VERSION_LABEL=$(go version | awk '{print $3}')
 GO_VERSION_NUMBER="${GO_VERSION_LABEL#go}"
 GO_MAJOR="${GO_VERSION_NUMBER%%.*}"
-case "$GO_MAJOR" in
-    ''|*[!0-9]*) fail "Could not parse Go version: $(go version)" ;;
+GO_VERSION_REMAINDER="${GO_VERSION_NUMBER#*.}"
+GO_MINOR="${GO_VERSION_REMAINDER%%.*}"
+case "$GO_MAJOR:$GO_MINOR" in
+    *[!0-9:]*|:*) fail "Could not parse Go version: $(go version)" ;;
 esac
-[ "$GO_MAJOR" -ge 25 ] || fail "Go 1.25+ required (found: $(go version))"
+if [ "$GO_MAJOR" -lt 1 ] || { [ "$GO_MAJOR" -eq 1 ] && [ "$GO_MINOR" -lt 25 ]; }; then
+    fail "Go 1.25+ required (found: $(go version))"
+fi"
 
 NODE_VERSION_NUMBER="$(node --version)"
 NODE_VERSION_NUMBER="${NODE_VERSION_NUMBER#v}"
