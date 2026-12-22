@@ -27,6 +27,7 @@
 - [Immutable Local Input Verification](input-verification.md)
 - [Governance & Policy Audit](governance/governance-audit.md)
 - [Comparator, Dependency & Claim Evidence Review (2026-12-11)](governance/evidence-completion-2026-12-11.md)
+- [Repository Readiness Assessment (2026-12-22)](governance/readiness-assessment-2026-12-22.md)
 
 # Validation & Provenance
 
